@@ -1,0 +1,4 @@
+contrast,abs_delta_eV,sigma_between_traj_eV(conditional),n_pairs_used,independent_trajectories_per_system_for_se<=delta/3,trajectories_available
+PEAI vs pristine,0.1039,0.1194,2,24,1
+EHACl vs pristine,0.1339,0.1194,2,15,1
+PEAI-EHACl vs pristine,0.1853,0.1194,2,8,1

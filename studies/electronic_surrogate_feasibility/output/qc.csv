@@ -1,0 +1,9 @@
+system,observable,n_rows,nsw_inp,canac_dirs,rows_expected,rows_ok,bands_sorted,dup_consecutive_rows,CAeig_identical_to_EIGTXT,jumps_gt_robust_z,jump_frames,max_abs_step_eV,robust_sd_step_eV,drift_eV_per_ps,half2_minus_half1_eV,half_diff_over_se
+pristine,gap,1999,1998,0001..2000,1999,True,True,0,True,18,213;217;218;273;275;276;1129;1130;1139;1159,0.0844,0.0029,0.0206,0.0068,0.17
+PEAI,gap,1999,1998,0001..2000,1999,True,True,0,True,22,1543;1544;1545;1548;1549;1574;1577;1578;1579;1594,0.0559,0.0037,-0.1939,-0.2522,-5.09
+EHACl,gap,1999,1998,0001..2000,1999,True,True,0,True,6,774;775;779;780;797;798,0.0528,0.0031,-0.189,-0.2078,-5.28
+PEAI-EHACl,gap,1999,1998,0001..2000,1999,True,True,0,True,35,261;262;263;265;266;267;461;462;463;466,0.0934,0.0038,0.0618,0.0863,1.7
+BCF,gap,1999,1998,0001..2000,1999,True,True,0,True,0,,0.039,0.0119,-0.0955,-0.0702,-0.79
+BCF,occ_split,1999,1998,0001..2000,1999,True,True,0,True,4,340;341;343;344,0.0133,0.0011,-0.0032,-0.0019,-0.26
+IInt,window_sep,1999,1998,0001..2000,1999,True,True,0,True,15,172;173;176;233;236;1510;1511;1513;1520;1521,0.2629,0.0043,0.0379,0.0221,0.76
+BCF-IInt,window_sep,1999,1998,0001..2000,1999,True,True,0,True,4,1721;1722;1723;1724,0.0884,0.0018,0.0236,0.0439,2.07

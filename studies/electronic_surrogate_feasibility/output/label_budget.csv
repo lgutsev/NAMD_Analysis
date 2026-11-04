@@ -1,0 +1,9 @@
+contrast,system,observable,abs_delta_eV,target_se_eV(|delta|/3),sd_eV,independent_frames_needed,n_eff_available,tau_int_fs,frame_spacing_for_independence_fs,surrogate_rmse_needed_for_frame_level_eV,mean_predictor_rmse_eV(=sd)
+PEAI vs pristine,PEAI,gap,0.1039,0.0346,0.172,50,5.8,172.7,345.4,0.0346,0.172
+PEAI vs pristine,pristine,gap,0.1039,0.0346,0.0924,15,17.4,57.4,114.8,0.0346,0.0924
+EHACl vs pristine,EHACl,gap,0.1339,0.0446,0.1389,20,5.1,196.9,393.8,0.0446,0.1389
+EHACl vs pristine,pristine,gap,0.1339,0.0446,0.0924,9,17.4,57.4,114.8,0.0446,0.0924
+PEAI-EHACl vs pristine,PEAI-EHACl,gap,0.1853,0.0618,0.1209,8,14.4,69.3,138.6,0.0618,0.1209
+PEAI-EHACl vs pristine,pristine,gap,0.1853,0.0618,0.0924,5,17.4,57.4,114.8,0.0618,0.0924
+BCF-IInt vs IInt,BCF-IInt,window_sep,0.1542,0.0514,0.0523,3,10.7,93.6,187.2,0.0514,0.0523
+BCF-IInt vs IInt,IInt,window_sep,0.1542,0.0514,0.0672,4,20.4,48.9,97.8,0.0514,0.0672

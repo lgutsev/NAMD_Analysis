@@ -1,0 +1,499 @@
+{
+  "generated_by": "studies/electronic_surrogate_feasibility/run_feasibility.py",
+  "config": {
+    "_comment": "Feasibility study: finite-temperature KS-gap distributions on existing FAPI(001) CA-NAC outputs. Paths use ${ROOT} placeholders resolved from the gitignored paths.local.json (see paths.local.example.json). Nothing here is modified.",
+    "data_root": "${P9_NAMD}/X_OutPackNAMD_FAPI_MD_NAMD_Mar10_2025",
+    "duplicate_archive_zip": "${P9_NAMD}/X_OutPackNAMD_FAPI_MD_NAMD_Feb6_2025.zip",
+    "archive_sensitivity": {
+      "_comment": "Earlier (Feb 6 2025) export. Directory names without _D3 may mean MD without D3, or an earlier D3 segment; settings are NOT recorded locally. Analyzed separately, never merged.",
+      "members": {
+        "X_OutPackNAMD_FAPI_MD_NAMD_Feb6_2025/FAPI_001_DISORD_D3/EIGTXT": {
+          "system": "pristine",
+          "status": "same name as primary",
+          "compare_to": "pristine"
+        },
+        "X_OutPackNAMD_FAPI_MD_NAMD_Feb6_2025/FAPI_001_DISORD/EIGTXT": {
+          "system": "pristine",
+          "status": "no _D3 suffix: settings unknown",
+          "compare_to": "pristine"
+        },
+        "X_OutPackNAMD_FAPI_MD_NAMD_Feb6_2025/FAPI_001_DISORD_PEAI/EIGTXT": {
+          "system": "PEAI",
+          "status": "no _D3 suffix: settings unknown",
+          "compare_to": "PEAI"
+        },
+        "X_OutPackNAMD_FAPI_MD_NAMD_Feb6_2025/FAPI_001_DISORD_EHACl/EIGTXT": {
+          "system": "EHACl",
+          "status": "no _D3 suffix: settings unknown",
+          "compare_to": "EHACl"
+        }
+      }
+    },
+    "potcar_zval_assumed": {
+      "Pb": 14,
+      "I": 7,
+      "C": 4,
+      "N": 5,
+      "H": 1,
+      "Cl": 7,
+      "O": 6,
+      "B": 3,
+      "F": 7
+    },
+    "potcar_note": "ZVALs are standard PAW_PBE values (Pb = 5d10 6s2 6p2). No POTCAR or OUTCAR is present locally; the assumption is tested by checking that the pristine HOMO index (NELECT/2) equals the NAMD BMIN.",
+    "dt_fs": 1.0,
+    "temperature_K": 300,
+    "systems": [
+      {
+        "id": "pristine",
+        "dir": "FAPI_001_DISORD_D3",
+        "description": "FAPI (001) disordered FAI-terminated slab, no passivant, no defect",
+        "composition": {
+          "C": 27,
+          "H": 135,
+          "I": 81,
+          "N": 54,
+          "Pb": 27
+        },
+        "composition_source": "${MD_2024}/FAPI_Surf_MD_D3/FAPI_Surf_MD_D3_Jan10_2024_OutPackLite_MD/FAPI_001_DISORD_Step2_B/POSCAR",
+        "composition_status": "verified_from_MD_POSCAR_same_family",
+        "defect": "none",
+        "defect_charge": "n/a",
+        "passivant": "none",
+        "group": "closed_shell_surface_treatment"
+      },
+      {
+        "id": "PEAI",
+        "dir": "FAPI_001_DISORD_PEAI_D3",
+        "description": "pristine slab with one surface FAI replaced by PEAI",
+        "composition": {
+          "C": 34,
+          "H": 142,
+          "I": 81,
+          "N": 53,
+          "Pb": 27
+        },
+        "composition_source": "${PROJ9_MD}/X_OutPackLite_MDFAPI_Surf_MD_D3_PROJ9_FAI_Surf_Fix_Step2_Dec26_2024/FAPI_001_DISORD_PEAI/POSCAR",
+        "composition_status": "verified_from_MD_POSCAR_same_family",
+        "defect": "none",
+        "defect_charge": "n/a",
+        "passivant": "PEAI (1 molecule, FAI substitution)",
+        "group": "closed_shell_surface_treatment"
+      },
+      {
+        "id": "EHACl",
+        "dir": "FAPI_001_DISORD_EHACl_D3",
+        "description": "pristine slab with one surface FAI replaced by the EHACl passivant",
+        "composition": {
+          "C": 30,
+          "Cl": 1,
+          "H": 141,
+          "I": 80,
+          "N": 54,
+          "O": 2,
+          "Pb": 27
+        },
+        "composition_source": "${PROJ9_MD}/X_OutPackLite_MDFAPI_Surf_MD_D3_PROJ9_FAI_Surf_Fix_Step2_Dec26_2024/FAPI_001_DISORD_EHACl/POSCAR",
+        "composition_status": "verified_from_MD_POSCAR_same_family",
+        "defect": "none",
+        "defect_charge": "n/a",
+        "passivant": "EHACl (1 molecule, FAI substitution)",
+        "group": "closed_shell_surface_treatment"
+      },
+      {
+        "id": "PEAI-EHACl",
+        "dir": "FAPI_001_DISORD_PEAI-EHACl_D3",
+        "description": "pristine slab with two surface FAI replaced by PEAI + EHACl",
+        "composition": {
+          "C": 33,
+          "Cl": 2,
+          "H": 147,
+          "I": 79,
+          "N": 54,
+          "O": 4,
+          "Pb": 27
+        },
+        "composition_source": "${PROJ9_MD}/X_OutPackLite_MDFAPI_Surf_MD_D3_PROJ9_FAI_Surf_DOUB_Fix_Step2_Dec26_2024/FAPI_001_DISORD_EHACl-PEAI/POSCAR",
+        "composition_status": "verified_from_MD_POSCAR_same_family; which of the EHACl-PEAI / EHACl_PEAI / EHACl_B_PEAI runs fed NAMD is unknown",
+        "defect": "none",
+        "defect_charge": "n/a",
+        "passivant": "PEAI + EHACl (2 molecules)",
+        "group": "closed_shell_surface_treatment"
+      },
+      {
+        "id": "BCF",
+        "dir": "FAPI_001_DISORD_BCF_D3",
+        "description": "pristine slab with one adsorbed B(C6F5)3",
+        "composition": {
+          "B": 1,
+          "C": 45,
+          "F": 15,
+          "H": 135,
+          "I": 81,
+          "N": 54,
+          "Pb": 27
+        },
+        "composition_source": "inferred: pristine + B(C6F5)3; same total as ${STATIC_2025}/FAPI_333_x_FAI_Surf_BCF_C/CONTCAR (static relaxation, not the NAMD trajectory)",
+        "composition_status": "inferred_consistent_with_band_window",
+        "defect": "none",
+        "defect_charge": "n/a",
+        "passivant": "BCF (adsorbate)",
+        "group": "closed_shell_adsorbate"
+      },
+      {
+        "id": "IInt",
+        "dir": "FAPI_001_DISORD_IInt_D3",
+        "description": "pristine slab with one iodine interstitial",
+        "composition": {
+          "C": 27,
+          "H": 135,
+          "I": 82,
+          "N": 54,
+          "Pb": 27
+        },
+        "composition_source": "inferred: pristine + 1 I; no local structure for this trajectory",
+        "composition_status": "inferred_UNVERIFIED; charge state unknown (no OUTCAR/INCAR NELECT)",
+        "defect": "I_i",
+        "defect_charge": "unknown (neutral gives odd NELECT)",
+        "passivant": "none",
+        "group": "defect_unassigned"
+      },
+      {
+        "id": "BCF-IInt",
+        "dir": "FAPI_001_DISORD_BCF_IInt_D3",
+        "description": "pristine slab with one iodine interstitial and one adsorbed BCF",
+        "composition": {
+          "B": 1,
+          "C": 45,
+          "F": 15,
+          "H": 135,
+          "I": 82,
+          "N": 54,
+          "Pb": 27
+        },
+        "composition_source": "inferred: pristine + BCF + 1 I; no local structure for this trajectory",
+        "composition_status": "inferred_UNVERIFIED; charge state unknown (no OUTCAR/INCAR NELECT)",
+        "defect": "I_i",
+        "defect_charge": "unknown (neutral gives odd NELECT)",
+        "passivant": "BCF (adsorbate)",
+        "group": "defect_unassigned"
+      }
+    ],
+    "contrasts": [
+      {
+        "treated": "PEAI",
+        "control": "pristine",
+        "label": "surface treatment (FAI->PEAI substitution), no defect"
+      },
+      {
+        "treated": "EHACl",
+        "control": "pristine",
+        "label": "surface treatment (FAI->EHACl substitution), no defect"
+      },
+      {
+        "treated": "PEAI-EHACl",
+        "control": "pristine",
+        "label": "surface treatment (2 FAI -> PEAI + EHACl), no defect"
+      },
+      {
+        "treated": "BCF-IInt",
+        "control": "IInt",
+        "label": "defective surface with/without BCF; band-window separation only, state identity UNASSIGNED"
+      }
+    ],
+    "analysis": {
+      "sokal_c": 5.0,
+      "block_lengths_fs": [
+        25,
+        50,
+        100,
+        200,
+        400
+      ],
+      "primary_block_fs": 200,
+      "bootstrap_n": 4000,
+      "seed": 20261104,
+      "n_select": 25,
+      "n_extreme_each_side": 2,
+      "split_fractions": [
+        0.6,
+        0.2,
+        0.2
+      ],
+      "jump_robust_z": 8.0
+    },
+    "geometry_status": "Frame geometries for the CA-NAC runs (0001..2000 directories / XDATCAR of the NAMD segment) are not present locally; the MD Step2 XDATCARs on D: cannot be mapped to the CA-NAC frames because EIGTXT carries no total energy or frame label."
+  },
+  "config_sha256": "dd29cc8d5c975d311f75248c927bdbf8f5e2ad72a8acab4a955802a9385834cb",
+  "zval_assignment_check": {
+    "pristine_nelect": 1458,
+    "pristine_homo": 729,
+    "namd_bmin": 729,
+    "pass": true
+  },
+  "frame_mapping": "EIGTXT row r (0-based) <-> CA-NAC directory r+1 (input.py Dirs '%04d', T_start=1); time = r*POTIM. CA-NAC writes nsw-1 rows; whether a row is the energy at step r+1 or an r/r+1 midpoint is a +/-0.5 fs ambiguity that does not affect distributions.",
+  "files_read": [
+    {
+      "system": "pristine",
+      "path": "${P9_NAMD}/X_OutPackNAMD_FAPI_MD_NAMD_Mar10_2025/FAPI_001_DISORD_D3/EIGTXT",
+      "bytes": 103948,
+      "sha256": "4a29af5fcf9d7a9eb6ef9a98130516c4bb7cd50fa82621592a62c436b82ad289"
+    },
+    {
+      "system": "pristine",
+      "path": "${P9_NAMD}/X_OutPackNAMD_FAPI_MD_NAMD_Mar10_2025/FAPI_001_DISORD_D3/inp",
+      "bytes": 320,
+      "sha256": "ce3400699b772bcb2b6e141808bc1426352488650c8b08dff28188a658bcff3c"
+    },
+    {
+      "system": "pristine",
+      "path": "${P9_NAMD}/X_OutPackNAMD_FAPI_MD_NAMD_Mar10_2025/FAPI_001_DISORD_D3/input.py",
+      "bytes": 2650,
+      "sha256": "71c8181040cb9d06cd6d5bbef28a2c5d9f4e5c76346981a01d4a9c1559c2e126"
+    },
+    {
+      "system": "pristine",
+      "path": "${P9_NAMD}/X_OutPackNAMD_FAPI_MD_NAMD_Mar10_2025/FAPI_001_DISORD_D3/INICON",
+      "bytes": 839,
+      "sha256": "0798bd6ce8242f3013b77d75cdbd0a86c7aff2eb426e294039d868bb8ff8f4ae"
+    },
+    {
+      "system": "pristine",
+      "path": "${P9_NAMD}/X_OutPackNAMD_FAPI_MD_NAMD_Mar10_2025/FAPI_001_DISORD_D3/NATXT_Prist",
+      "bytes": 201899,
+      "sha256": "3d0704f52280ae61826796015053817541f40703bb66e0c59eed5771fb01427d"
+    },
+    {
+      "system": "pristine",
+      "path": "${P9_NAMD}/X_OutPackNAMD_FAPI_MD_NAMD_Mar10_2025/FAPI_001_DISORD_D3/CAeig_729_730_ispin1_k1_ps_real.txt",
+      "bytes": 103948,
+      "sha256": "4a29af5fcf9d7a9eb6ef9a98130516c4bb7cd50fa82621592a62c436b82ad289"
+    },
+    {
+      "system": "PEAI",
+      "path": "${P9_NAMD}/X_OutPackNAMD_FAPI_MD_NAMD_Mar10_2025/FAPI_001_DISORD_PEAI_D3/EIGTXT",
+      "bytes": 103948,
+      "sha256": "bcdf153704e6ceb2c2472dc3da3c5ce166bb54d2b2437e8c70c1ed0bfc0b3480"
+    },
+    {
+      "system": "PEAI",
+      "path": "${P9_NAMD}/X_OutPackNAMD_FAPI_MD_NAMD_Mar10_2025/FAPI_001_DISORD_PEAI_D3/inp",
+      "bytes": 320,
+      "sha256": "a0c4d81f048d0e90651f47bc8ee63badbc04904b073617eb5c6c90c94268c029"
+    },
+    {
+      "system": "PEAI",
+      "path": "${P9_NAMD}/X_OutPackNAMD_FAPI_MD_NAMD_Mar10_2025/FAPI_001_DISORD_PEAI_D3/input.py",
+      "bytes": 2650,
+      "sha256": "be836a8793d9201c5cfab38ad6fbd973c6df66a4d50320149334c1055cec114b"
+    },
+    {
+      "system": "PEAI",
+      "path": "${P9_NAMD}/X_OutPackNAMD_FAPI_MD_NAMD_Mar10_2025/FAPI_001_DISORD_PEAI_D3/INICON",
+      "bytes": 839,
+      "sha256": "1741b68cd4c83a27cd937ca4791bc7312dc1b60f2db795048fe1d208af4753bd"
+    },
+    {
+      "system": "PEAI",
+      "path": "${P9_NAMD}/X_OutPackNAMD_FAPI_MD_NAMD_Mar10_2025/FAPI_001_DISORD_PEAI_D3/NATXT",
+      "bytes": 201899,
+      "sha256": "48d4255718726a92496795b57cb8770c1607b810c845cfcc8a716c3b384829ff"
+    },
+    {
+      "system": "PEAI",
+      "path": "${P9_NAMD}/X_OutPackNAMD_FAPI_MD_NAMD_Mar10_2025/FAPI_001_DISORD_PEAI_D3/CAeig_744_745_ispin1_k1_ps_real.txt",
+      "bytes": 103948,
+      "sha256": "bcdf153704e6ceb2c2472dc3da3c5ce166bb54d2b2437e8c70c1ed0bfc0b3480"
+    },
+    {
+      "system": "EHACl",
+      "path": "${P9_NAMD}/X_OutPackNAMD_FAPI_MD_NAMD_Mar10_2025/FAPI_001_DISORD_EHACl_D3/EIGTXT",
+      "bytes": 103948,
+      "sha256": "6855c1661d0e866c5f49ad06941ba0b3734348f16f01597f357efc2d9c1c259f"
+    },
+    {
+      "system": "EHACl",
+      "path": "${P9_NAMD}/X_OutPackNAMD_FAPI_MD_NAMD_Mar10_2025/FAPI_001_DISORD_EHACl_D3/inp",
+      "bytes": 320,
+      "sha256": "a0c4d81f048d0e90651f47bc8ee63badbc04904b073617eb5c6c90c94268c029"
+    },
+    {
+      "system": "EHACl",
+      "path": "${P9_NAMD}/X_OutPackNAMD_FAPI_MD_NAMD_Mar10_2025/FAPI_001_DISORD_EHACl_D3/input.py",
+      "bytes": 2650,
+      "sha256": "be836a8793d9201c5cfab38ad6fbd973c6df66a4d50320149334c1055cec114b"
+    },
+    {
+      "system": "EHACl",
+      "path": "${P9_NAMD}/X_OutPackNAMD_FAPI_MD_NAMD_Mar10_2025/FAPI_001_DISORD_EHACl_D3/INICON",
+      "bytes": 839,
+      "sha256": "1741b68cd4c83a27cd937ca4791bc7312dc1b60f2db795048fe1d208af4753bd"
+    },
+    {
+      "system": "EHACl",
+      "path": "${P9_NAMD}/X_OutPackNAMD_FAPI_MD_NAMD_Mar10_2025/FAPI_001_DISORD_EHACl_D3/NATXT",
+      "bytes": 201899,
+      "sha256": "d99996bcb7c565c76861496a6b3e5f6daad87a8e8d091ce62fd3863cec52abac"
+    },
+    {
+      "system": "EHACl",
+      "path": "${P9_NAMD}/X_OutPackNAMD_FAPI_MD_NAMD_Mar10_2025/FAPI_001_DISORD_EHACl_D3/CAeig_744_745_ispin1_k1_ps_real.txt",
+      "bytes": 103948,
+      "sha256": "6855c1661d0e866c5f49ad06941ba0b3734348f16f01597f357efc2d9c1c259f"
+    },
+    {
+      "system": "PEAI-EHACl",
+      "path": "${P9_NAMD}/X_OutPackNAMD_FAPI_MD_NAMD_Mar10_2025/FAPI_001_DISORD_PEAI-EHACl_D3/EIGTXT",
+      "bytes": 103948,
+      "sha256": "f4f7251bba5597de68852250371810bb17e1855196c3ef2e99e78081f778ee95"
+    },
+    {
+      "system": "PEAI-EHACl",
+      "path": "${P9_NAMD}/X_OutPackNAMD_FAPI_MD_NAMD_Mar10_2025/FAPI_001_DISORD_PEAI-EHACl_D3/inp",
+      "bytes": 320,
+      "sha256": "9708bfdd8941f23f2130767cfb79e0ee7e05294c51fe2d9ea03cf50415446351"
+    },
+    {
+      "system": "PEAI-EHACl",
+      "path": "${P9_NAMD}/X_OutPackNAMD_FAPI_MD_NAMD_Mar10_2025/FAPI_001_DISORD_PEAI-EHACl_D3/input.py",
+      "bytes": 2650,
+      "sha256": "62440382217707b1a373c7c1444e9894b140debe18593ffe10c2fb9cb38011ed"
+    },
+    {
+      "system": "PEAI-EHACl",
+      "path": "${P9_NAMD}/X_OutPackNAMD_FAPI_MD_NAMD_Mar10_2025/FAPI_001_DISORD_PEAI-EHACl_D3/INICON",
+      "bytes": 839,
+      "sha256": "ee2c1015d81b0cfa3e657b68e8b0bb08a0e498fa707e178acb34dbfce6aadd4c"
+    },
+    {
+      "system": "PEAI-EHACl",
+      "path": "${P9_NAMD}/X_OutPackNAMD_FAPI_MD_NAMD_Mar10_2025/FAPI_001_DISORD_PEAI-EHACl_D3/NATXT",
+      "bytes": 201899,
+      "sha256": "f4454ca50c25f6eb6ebc0e871b022abafec78c464fa11d3d98528b84fa4f5301"
+    },
+    {
+      "system": "PEAI-EHACl",
+      "path": "${P9_NAMD}/X_OutPackNAMD_FAPI_MD_NAMD_Mar10_2025/FAPI_001_DISORD_PEAI-EHACl_D3/CAeig_759_760_ispin1_k1_ps_real.txt",
+      "bytes": 103948,
+      "sha256": "f4f7251bba5597de68852250371810bb17e1855196c3ef2e99e78081f778ee95"
+    },
+    {
+      "system": "BCF",
+      "path": "${P9_NAMD}/X_OutPackNAMD_FAPI_MD_NAMD_Mar10_2025/FAPI_001_DISORD_BCF_D3/EIGTXT",
+      "bytes": 155922,
+      "sha256": "17047de2ceb446a7a7eca734bbda324d56d63cc45c2ed569165d08d93616e824"
+    },
+    {
+      "system": "BCF",
+      "path": "${P9_NAMD}/X_OutPackNAMD_FAPI_MD_NAMD_Mar10_2025/FAPI_001_DISORD_BCF_D3/inp",
+      "bytes": 320,
+      "sha256": "3ce70c594a2bf5056eaf1fbbc1203c1a5507174817463c18f3fa3c5a68ba3e5d"
+    },
+    {
+      "system": "BCF",
+      "path": "${P9_NAMD}/X_OutPackNAMD_FAPI_MD_NAMD_Mar10_2025/FAPI_001_DISORD_BCF_D3/input.py",
+      "bytes": 2650,
+      "sha256": "d14298e87656e13a609e2b9142debb969918bd568c13b1cd4670c3f69aeb28ef"
+    },
+    {
+      "system": "BCF",
+      "path": "${P9_NAMD}/X_OutPackNAMD_FAPI_MD_NAMD_Mar10_2025/FAPI_001_DISORD_BCF_D3/INICON",
+      "bytes": 839,
+      "sha256": "0a563b0c214b50c7b401bc54c1e7981a6f9d19a6606c337ad4571335371c2a9d"
+    },
+    {
+      "system": "BCF",
+      "path": "${P9_NAMD}/X_OutPackNAMD_FAPI_MD_NAMD_Mar10_2025/FAPI_001_DISORD_BCF_D3/NATXT",
+      "bytes": 455772,
+      "sha256": "d2aeef57887766384f217b87732d6d86c86c43feb91aa9e6c2793d3421ca2b95"
+    },
+    {
+      "system": "BCF",
+      "path": "${P9_NAMD}/X_OutPackNAMD_FAPI_MD_NAMD_Mar10_2025/FAPI_001_DISORD_BCF_D3/CAeig_818_820_ispin1_k1_ps_real.txt",
+      "bytes": 155922,
+      "sha256": "17047de2ceb446a7a7eca734bbda324d56d63cc45c2ed569165d08d93616e824"
+    },
+    {
+      "system": "IInt",
+      "path": "${P9_NAMD}/X_OutPackNAMD_FAPI_MD_NAMD_Mar10_2025/FAPI_001_DISORD_IInt_D3/EIGTXT",
+      "bytes": 103948,
+      "sha256": "51658430349a9a294addeb5f992da71c34fe0720048c1d4b4b9699cc73149526"
+    },
+    {
+      "system": "IInt",
+      "path": "${P9_NAMD}/X_OutPackNAMD_FAPI_MD_NAMD_Mar10_2025/FAPI_001_DISORD_IInt_D3/inp",
+      "bytes": 320,
+      "sha256": "b3d8ca28575ba09c0835f57d801245e93dfa1c3b33efd43d102313d6a939e840"
+    },
+    {
+      "system": "IInt",
+      "path": "${P9_NAMD}/X_OutPackNAMD_FAPI_MD_NAMD_Mar10_2025/FAPI_001_DISORD_IInt_D3/input.py",
+      "bytes": 2650,
+      "sha256": "a9bb960b7ae7494d1f571ae74fae234cc8d2a03070fb10195f4de8d6c34c318d"
+    },
+    {
+      "system": "IInt",
+      "path": "${P9_NAMD}/X_OutPackNAMD_FAPI_MD_NAMD_Mar10_2025/FAPI_001_DISORD_IInt_D3/INICON",
+      "bytes": 839,
+      "sha256": "3248b8408244baa5f752192f94ae96f1d87ab2db90183ef2588b00f693373811"
+    },
+    {
+      "system": "IInt",
+      "path": "${P9_NAMD}/X_OutPackNAMD_FAPI_MD_NAMD_Mar10_2025/FAPI_001_DISORD_IInt_D3/NATXT_IInt",
+      "bytes": 201899,
+      "sha256": "cf50c0cdc23d56f93add48c4a5ee68195d1507564cc9148de4828a825d1a09c5"
+    },
+    {
+      "system": "IInt",
+      "path": "${P9_NAMD}/X_OutPackNAMD_FAPI_MD_NAMD_Mar10_2025/FAPI_001_DISORD_IInt_D3/CAeig_733_734_ispin1_k1_ps_real.txt",
+      "bytes": 103948,
+      "sha256": "51658430349a9a294addeb5f992da71c34fe0720048c1d4b4b9699cc73149526"
+    },
+    {
+      "system": "BCF-IInt",
+      "path": "${P9_NAMD}/X_OutPackNAMD_FAPI_MD_NAMD_Mar10_2025/FAPI_001_DISORD_BCF_IInt_D3/EIGTXT",
+      "bytes": 103948,
+      "sha256": "b4fd45b1ce863a08dc08caf761b44f93c4518fd4c93d03f805f34bec79566ce9"
+    },
+    {
+      "system": "BCF-IInt",
+      "path": "${P9_NAMD}/X_OutPackNAMD_FAPI_MD_NAMD_Mar10_2025/FAPI_001_DISORD_BCF_IInt_D3/inp",
+      "bytes": 320,
+      "sha256": "04751d9d53364547c86b0bad29ba14620963c149a014d10316a89f338a8d4ad7"
+    },
+    {
+      "system": "BCF-IInt",
+      "path": "${P9_NAMD}/X_OutPackNAMD_FAPI_MD_NAMD_Mar10_2025/FAPI_001_DISORD_BCF_IInt_D3/input.py",
+      "bytes": 2650,
+      "sha256": "5d5368cd2c9e776d852306df584c181ca2c9ac05b6deaa8ace0e89849a2bc62a"
+    },
+    {
+      "system": "BCF-IInt",
+      "path": "${P9_NAMD}/X_OutPackNAMD_FAPI_MD_NAMD_Mar10_2025/FAPI_001_DISORD_BCF_IInt_D3/INICON",
+      "bytes": 839,
+      "sha256": "07886427cceec015d1e3102ca2f6bc11bc520612e7f17ac363fca43927151e85"
+    },
+    {
+      "system": "BCF-IInt",
+      "path": "${P9_NAMD}/X_OutPackNAMD_FAPI_MD_NAMD_Mar10_2025/FAPI_001_DISORD_BCF_IInt_D3/NATXT_BCF_IInt",
+      "bytes": 201899,
+      "sha256": "8f33845438a700ef6247a2033a568ff6e64b29da52dd1e546c179351a0d9005b"
+    },
+    {
+      "system": "BCF-IInt",
+      "path": "${P9_NAMD}/X_OutPackNAMD_FAPI_MD_NAMD_Mar10_2025/FAPI_001_DISORD_BCF_IInt_D3/CAeig_823_824_ispin1_k1_ps_real.txt",
+      "bytes": 103948,
+      "sha256": "b4fd45b1ce863a08dc08caf761b44f93c4518fd4c93d03f805f34bec79566ce9"
+    }
+  ],
+  "exclusions": [
+    "IInt and BCF-IInt: no HOMO/LUMO observable (charge state and NELECT unknown); window separation reported only",
+    "No descriptor regression or structural surrogate: frame geometries not available locally",
+    "No absolute band energies: no vacuum/electrostatic reference in the files"
+  ],
+  "uncertainty_conventions": {
+    "tau_int": "1/2 + sum_{t>=1} rho(t), Sokal window c=5.0, biased ACF; N_eff = N/(2 tau)",
+    "sem": "max(SD/sqrt(N_eff), non-overlapping block SEM at 200 fs)",
+    "bootstrap": "moving-block bootstrap, block 200 fs, 4000 resamples"
+  }
+}

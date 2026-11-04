@@ -1,0 +1,38 @@
+{
+  "raw_spot_check_max_abs_diff_eV": 4.728515392571353e-07,
+  "raw_spot_check_n": 42,
+  "raw_spot_check_pass": true,
+  "summary_reproduce_max_abs_diff_eV": 4.6891945973071e-05,
+  "summary_reproduce_pass": true,
+  "SYNTHETIC_ar1_tau_check": [
+    {
+      "phi": 0.5,
+      "tau_true": 1.5,
+      "tau_est_median": 1.47,
+      "tau_est_p10_p90": [
+        1.34,
+        1.59
+      ]
+    },
+    {
+      "phi": 0.9,
+      "tau_true": 9.5,
+      "tau_est_median": 9.36,
+      "tau_est_p10_p90": [
+        7.31,
+        12.86
+      ]
+    },
+    {
+      "phi": 0.97,
+      "tau_true": 32.83,
+      "tau_est_median": 29.99,
+      "tau_est_p10_p90": [
+        18.53,
+        47.76
+      ]
+    }
+  ],
+  "split_violations": [],
+  "split_pass": true
+}

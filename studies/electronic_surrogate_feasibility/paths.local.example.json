@@ -1,0 +1,6 @@
+{
+  "P9_NAMD": "/absolute/path/to/p9_namd",
+  "PROJ9_MD": "/absolute/path/to/proj9_md",
+  "STATIC_2025": "/absolute/path/to/static_2025",
+  "MD_2024": "/absolute/path/to/md_2024"
+}

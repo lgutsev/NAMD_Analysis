@@ -1,0 +1,5 @@
+zip_member,assumed_system,settings_status,n,gap_mean_eV,gap_sd_eV,tau_int_fs,n_eff,sem_eV,compare_to,max_abs_diff_vs_ref_eV,corr_lag0_vs_ref,mean_minus_ref_eV,verdict
+X_OutPackNAMD_FAPI_MD_NAMD_Feb6_2025/FAPI_001_DISORD_D3/EIGTXT,pristine,same name as primary,1999,1.8145,0.0924,57.3,17.4,0.0221,pristine,0.000223,1.0,0.0,same frames as primary (sub-meV differences: re-export / precision); excluded
+X_OutPackNAMD_FAPI_MD_NAMD_Feb6_2025/FAPI_001_DISORD/EIGTXT,pristine,no _D3 suffix: settings unknown,1999,1.6011,0.1552,52.4,19.1,0.0355,pristine,0.716126,-0.4362,-0.2134,different trajectory or different settings; NOT merged
+X_OutPackNAMD_FAPI_MD_NAMD_Feb6_2025/FAPI_001_DISORD_PEAI/EIGTXT,PEAI,no _D3 suffix: settings unknown,1999,1.7628,0.1021,48.0,20.8,0.0266,PEAI,0.572792,0.2,-0.1555,different trajectory or different settings; NOT merged
+X_OutPackNAMD_FAPI_MD_NAMD_Feb6_2025/FAPI_001_DISORD_EHACl/EIGTXT,EHACl,no _D3 suffix: settings unknown,1999,1.7671,0.1161,42.7,23.4,0.026,EHACl,0.466875,0.0812,-0.1813,different trajectory or different settings; NOT merged

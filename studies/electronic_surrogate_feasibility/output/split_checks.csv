@@ -1,0 +1,8 @@
+system,tau_int_fs,guard_frames,stride_frames,stride_over_2tau,min_sep_train_val,min_sep_val_test,min_sep_train_test,pass
+pristine,57.4,173,79,0.69,173,173,573,True
+PEAI,172.7,519,79,0.23,,,919,False
+EHACl,196.9,591,79,0.2,,,991,False
+PEAI-EHACl,69.3,208,79,0.57,209,209,609,True
+BCF,46.8,141,79,0.84,141,141,541,True
+IInt,48.9,147,79,0.81,147,147,547,True
+BCF-IInt,93.6,281,79,0.42,281,281,681,True

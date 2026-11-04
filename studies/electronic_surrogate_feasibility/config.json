@@ -1,0 +1,101 @@
+{
+  "_comment": "Feasibility study: finite-temperature KS-gap distributions on existing FAPI(001) CA-NAC outputs. Paths use ${ROOT} placeholders resolved from the gitignored paths.local.json (see paths.local.example.json). Nothing here is modified.",
+  "data_root": "${P9_NAMD}/X_OutPackNAMD_FAPI_MD_NAMD_Mar10_2025",
+  "duplicate_archive_zip": "${P9_NAMD}/X_OutPackNAMD_FAPI_MD_NAMD_Feb6_2025.zip",
+  "archive_sensitivity": {
+    "_comment": "Earlier (Feb 6 2025) export. Directory names without _D3 may mean MD without D3, or an earlier D3 segment; settings are NOT recorded locally. Analyzed separately, never merged.",
+    "members": {
+      "X_OutPackNAMD_FAPI_MD_NAMD_Feb6_2025/FAPI_001_DISORD_D3/EIGTXT": {"system": "pristine", "status": "same name as primary", "compare_to": "pristine"},
+      "X_OutPackNAMD_FAPI_MD_NAMD_Feb6_2025/FAPI_001_DISORD/EIGTXT": {"system": "pristine", "status": "no _D3 suffix: settings unknown", "compare_to": "pristine"},
+      "X_OutPackNAMD_FAPI_MD_NAMD_Feb6_2025/FAPI_001_DISORD_PEAI/EIGTXT": {"system": "PEAI", "status": "no _D3 suffix: settings unknown", "compare_to": "PEAI"},
+      "X_OutPackNAMD_FAPI_MD_NAMD_Feb6_2025/FAPI_001_DISORD_EHACl/EIGTXT": {"system": "EHACl", "status": "no _D3 suffix: settings unknown", "compare_to": "EHACl"}
+    }
+  },
+  "potcar_zval_assumed": {"Pb": 14, "I": 7, "C": 4, "N": 5, "H": 1, "Cl": 7, "O": 6, "B": 3, "F": 7},
+  "potcar_note": "ZVALs are standard PAW_PBE values (Pb = 5d10 6s2 6p2). No POTCAR or OUTCAR is present locally; the assumption is tested by checking that the pristine HOMO index (NELECT/2) equals the NAMD BMIN.",
+  "dt_fs": 1.0,
+  "temperature_K": 300,
+  "systems": [
+    {
+      "id": "pristine",
+      "dir": "FAPI_001_DISORD_D3",
+      "description": "FAPI (001) disordered FAI-terminated slab, no passivant, no defect",
+      "composition": {"C": 27, "H": 135, "I": 81, "N": 54, "Pb": 27},
+      "composition_source": "${MD_2024}/FAPI_Surf_MD_D3/FAPI_Surf_MD_D3_Jan10_2024_OutPackLite_MD/FAPI_001_DISORD_Step2_B/POSCAR",
+      "composition_status": "verified_from_MD_POSCAR_same_family",
+      "defect": "none", "defect_charge": "n/a", "passivant": "none", "group": "closed_shell_surface_treatment"
+    },
+    {
+      "id": "PEAI",
+      "dir": "FAPI_001_DISORD_PEAI_D3",
+      "description": "pristine slab with one surface FAI replaced by PEAI",
+      "composition": {"C": 34, "H": 142, "I": 81, "N": 53, "Pb": 27},
+      "composition_source": "${PROJ9_MD}/X_OutPackLite_MDFAPI_Surf_MD_D3_PROJ9_FAI_Surf_Fix_Step2_Dec26_2024/FAPI_001_DISORD_PEAI/POSCAR",
+      "composition_status": "verified_from_MD_POSCAR_same_family",
+      "defect": "none", "defect_charge": "n/a", "passivant": "PEAI (1 molecule, FAI substitution)", "group": "closed_shell_surface_treatment"
+    },
+    {
+      "id": "EHACl",
+      "dir": "FAPI_001_DISORD_EHACl_D3",
+      "description": "pristine slab with one surface FAI replaced by the EHACl passivant",
+      "composition": {"C": 30, "Cl": 1, "H": 141, "I": 80, "N": 54, "O": 2, "Pb": 27},
+      "composition_source": "${PROJ9_MD}/X_OutPackLite_MDFAPI_Surf_MD_D3_PROJ9_FAI_Surf_Fix_Step2_Dec26_2024/FAPI_001_DISORD_EHACl/POSCAR",
+      "composition_status": "verified_from_MD_POSCAR_same_family",
+      "defect": "none", "defect_charge": "n/a", "passivant": "EHACl (1 molecule, FAI substitution)", "group": "closed_shell_surface_treatment"
+    },
+    {
+      "id": "PEAI-EHACl",
+      "dir": "FAPI_001_DISORD_PEAI-EHACl_D3",
+      "description": "pristine slab with two surface FAI replaced by PEAI + EHACl",
+      "composition": {"C": 33, "Cl": 2, "H": 147, "I": 79, "N": 54, "O": 4, "Pb": 27},
+      "composition_source": "${PROJ9_MD}/X_OutPackLite_MDFAPI_Surf_MD_D3_PROJ9_FAI_Surf_DOUB_Fix_Step2_Dec26_2024/FAPI_001_DISORD_EHACl-PEAI/POSCAR",
+      "composition_status": "verified_from_MD_POSCAR_same_family; which of the EHACl-PEAI / EHACl_PEAI / EHACl_B_PEAI runs fed NAMD is unknown",
+      "defect": "none", "defect_charge": "n/a", "passivant": "PEAI + EHACl (2 molecules)", "group": "closed_shell_surface_treatment"
+    },
+    {
+      "id": "BCF",
+      "dir": "FAPI_001_DISORD_BCF_D3",
+      "description": "pristine slab with one adsorbed B(C6F5)3",
+      "composition": {"B": 1, "C": 45, "F": 15, "H": 135, "I": 81, "N": 54, "Pb": 27},
+      "composition_source": "inferred: pristine + B(C6F5)3; same total as ${STATIC_2025}/FAPI_333_x_FAI_Surf_BCF_C/CONTCAR (static relaxation, not the NAMD trajectory)",
+      "composition_status": "inferred_consistent_with_band_window",
+      "defect": "none", "defect_charge": "n/a", "passivant": "BCF (adsorbate)", "group": "closed_shell_adsorbate"
+    },
+    {
+      "id": "IInt",
+      "dir": "FAPI_001_DISORD_IInt_D3",
+      "description": "pristine slab with one iodine interstitial",
+      "composition": {"C": 27, "H": 135, "I": 82, "N": 54, "Pb": 27},
+      "composition_source": "inferred: pristine + 1 I; no local structure for this trajectory",
+      "composition_status": "inferred_UNVERIFIED; charge state unknown (no OUTCAR/INCAR NELECT)",
+      "defect": "I_i", "defect_charge": "unknown (neutral gives odd NELECT)", "passivant": "none", "group": "defect_unassigned"
+    },
+    {
+      "id": "BCF-IInt",
+      "dir": "FAPI_001_DISORD_BCF_IInt_D3",
+      "description": "pristine slab with one iodine interstitial and one adsorbed BCF",
+      "composition": {"B": 1, "C": 45, "F": 15, "H": 135, "I": 82, "N": 54, "Pb": 27},
+      "composition_source": "inferred: pristine + BCF + 1 I; no local structure for this trajectory",
+      "composition_status": "inferred_UNVERIFIED; charge state unknown (no OUTCAR/INCAR NELECT)",
+      "defect": "I_i", "defect_charge": "unknown (neutral gives odd NELECT)", "passivant": "BCF (adsorbate)", "group": "defect_unassigned"
+    }
+  ],
+  "contrasts": [
+    {"treated": "PEAI", "control": "pristine", "label": "surface treatment (FAI->PEAI substitution), no defect"},
+    {"treated": "EHACl", "control": "pristine", "label": "surface treatment (FAI->EHACl substitution), no defect"},
+    {"treated": "PEAI-EHACl", "control": "pristine", "label": "surface treatment (2 FAI -> PEAI + EHACl), no defect"},
+    {"treated": "BCF-IInt", "control": "IInt", "label": "defective surface with/without BCF; band-window separation only, state identity UNASSIGNED"}
+  ],
+  "analysis": {
+    "sokal_c": 5.0,
+    "block_lengths_fs": [25, 50, 100, 200, 400],
+    "primary_block_fs": 200,
+    "bootstrap_n": 4000,
+    "seed": 20261104,
+    "n_select": 25,
+    "n_extreme_each_side": 2,
+    "split_fractions": [0.6, 0.2, 0.2],
+    "jump_robust_z": 8.0
+  },
+  "geometry_status": "Frame geometries for the CA-NAC runs (0001..2000 directories / XDATCAR of the NAMD segment) are not present locally; the MD Step2 XDATCARs on D: cannot be mapped to the CA-NAC frames because EIGTXT carries no total energy or frame label."
+}
