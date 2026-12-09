@@ -164,6 +164,23 @@ not a failure.
 
 Do not adjust windows, schemes or thresholds to move the number.
 
+## Trajectory diagnostics after the run
+
+The B diagnostics are wrappers around `namd-analysis audit` and keep their
+original flags and filenames:
+
+- `audit_oszicar_convergence.py`
+- `audit_vasp_convergence.py`
+- `check_band_switching.py`
+- `check_fragment_level_shifts.py`
+- `plot_B_avoided_crossings_clean.py`
+- `plot_B_avoided_crossings.py` (deprecated)
+
+Study-specific settings live in `bcf_pcbm_audit_config.py` and
+`B_events.json`. Pass `--atom-groups` to use the validated partition. See
+[AUDIT_MIGRATION.md](AUDIT_MIGRATION.md) and
+[docs/post_namd_audit.md](../../docs/post_namd_audit.md).
+
 ## What this cannot do
 
 Averaged SHPROP populations do not record individual hops, so nothing here

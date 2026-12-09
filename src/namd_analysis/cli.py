@@ -1311,7 +1311,16 @@ def build_parser() -> argparse.ArgumentParser:
     add_output(inventory)
     inventory.set_defaults(func=cmd_inventory)
 
-    audit = sub.add_parser("audit", help="check EIGTXT/NATXT and summarize couplings")
+    audit = sub.add_parser(
+        "audit",
+        help="check EIGTXT/NATXT and summarize couplings",
+        epilog=(
+            "post-NAMD audits live under the same name: 'audit convergence', "
+            "'audit band-switching', 'audit fragment-shifts' and 'audit crossings' "
+            "(see 'namd-analysis audit crossings --help'). 'audit nac DIRECTORY' is "
+            "an explicit spelling of this command."
+        ),
+    )
     audit.add_argument("directory", help="a single run directory")
     audit.add_argument(
         "--nac-unit",

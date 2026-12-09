@@ -1,0 +1,7 @@
+{
+  "_comment": "Trajectory B BCF/PCBM character-exchange windows (MD frame labels, inclusive) and the bands each concerns. Four regions of ONE recycled nuclear trajectory: not replicates, never averaged. Same windows as production_profile.json configurations.B.episodes.",
+  "B1": {"frames": [1488, 1492], "bands": [978, 979]},
+  "B2": {"frames": [1687, 1696], "bands": [978, 979, 980]},
+  "B3": {"frames": [1801, 1811], "bands": [978, 980]},
+  "B4": {"frames": [1846, 1855], "bands": [978, 979]}
+}

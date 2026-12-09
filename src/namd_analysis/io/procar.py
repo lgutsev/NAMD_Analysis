@@ -36,6 +36,7 @@ _COUNTS = re.compile(
     re.IGNORECASE,
 )
 _BAND = re.compile(r"^\s*band\s+(\d+)\b", re.IGNORECASE)
+_BAND_ENERGY = re.compile(r"#\s*energy\s+([-+0-9.EeDd]+)", re.IGNORECASE)
 _SPIN = re.compile(r"^\s*spin\s+component\s+(\d+)\b", re.IGNORECASE)
 _KPOINT = re.compile(r"^\s*k-point\s+(\d+)\b", re.IGNORECASE)
 
@@ -59,6 +60,10 @@ class ProcarProjection:
     bands_seen: int = 0
     #: Bands declared by the counts header.
     bands_declared: int = 0
+    #: KS eigenvalue (eV) of each retained band, read from its ``band`` line,
+    #: in the order of ``bands``.  ``None`` when any retained band line carries
+    #: no readable energy: a partial energy vector is never handed out.
+    energies: Optional[np.ndarray] = None
 
     def band_index(self) -> Dict[int, int]:
         return {int(band): i for i, band in enumerate(self.bands)}
@@ -94,7 +99,10 @@ def read_procar_ion_totals(
     spin_components: set = set()
     kept_bands: List[int] = []
     kept_weights: List[List[float]] = []
+    kept_energies: List[Optional[float]] = []
     seen_bands: List[int] = []
+    pending_energy: Optional[float] = None
+    table_energy: Optional[float] = None
 
     # Streaming state machine.  ``pending`` holds the band whose ionic header
     # we are still looking for; ``table`` holds the band whose rows we are
@@ -194,6 +202,7 @@ def read_procar_ion_totals(
                     if keep_current:
                         kept_bands.append(table_band)
                         kept_weights.append(row_values)
+                        kept_energies.append(table_energy)
                     finished_band = table_band
                     table_band = None
                     row_values = []
@@ -231,6 +240,13 @@ def read_procar_ion_totals(
                     )
                 pending = int(band_match.group(1))
                 pending_distance = 0
+                pending_energy = None
+                energy_match = _BAND_ENERGY.search(line)
+                if energy_match is not None:
+                    try:
+                        pending_energy = _numeric(energy_match.group(1))
+                    except ValueError:
+                        pending_energy = None
                 seen_bands.append(pending)
                 continue
 
@@ -249,6 +265,7 @@ def read_procar_ion_totals(
                     # A data row carries the ion index where the header carries
                     # the literal 'ion', so the field position is unchanged.
                     table_band = pending
+                    table_energy = pending_energy
                     keep_current = wanted is None or pending in wanted
                     pending = None
                     rows_read = 0
@@ -296,6 +313,12 @@ def read_procar_ion_totals(
                 f"(it holds bands {min(seen_bands)}..{max(seen_bands)})"
             )
 
+    energies = None
+    if kept_energies and all(
+        value is not None and np.isfinite(value) for value in kept_energies
+    ):
+        energies = np.asarray(kept_energies, dtype=float)
+
     return ProcarProjection(
         path=path,
         bands=np.asarray(kept_bands, dtype=int),
@@ -303,6 +326,7 @@ def read_procar_ion_totals(
         nions=nions,
         bands_seen=len(seen_bands),
         bands_declared=nbands_declared,
+        energies=energies,
     )
 
 

@@ -666,6 +666,81 @@ def _load_projection_manifest(path) -> ProjectionManifest:
     return ProjectionManifest(frames=entries, cycle_length=cycle_length)
 
 
+def check_atom_groups_fit(atom_groups: AtomGroupMap, nions: int, path) -> None:
+    """Refuse an atom-group map that does not describe a PROCAR with *nions* ions."""
+    flat_atoms = sorted(atom for atoms in atom_groups.groups.values() for atom in atoms)
+    if flat_atoms and flat_atoms[-1] > nions:
+        raise CharacterError(
+            f"atom-group map references PROCAR ion {flat_atoms[-1]} but {path} "
+            f"has only {nions} ions. Fix the atom-group JSON, or check "
+            "that it was written for this structure."
+        )
+    if atom_groups.complete_atoms:
+        expected = list(range(1, nions + 1))
+        if flat_atoms != expected:
+            assigned = set(flat_atoms)
+            unassigned = sorted(set(expected) - assigned)
+            raise CharacterError(
+                "complete_atoms: true requires every PROCAR ion 1.."
+                f"{nions} to appear exactly once across the atom "
+                f"groups. {path} has {nions} ions; "
+                f"{len(assigned)} are assigned and {len(unassigned)} are not"
+                + (
+                    f" (first missing: {unassigned[:10]}"
+                    f"{'...' if len(unassigned) > 10 else ''})"
+                    if unassigned
+                    else ""
+                )
+                + ". Either complete the groups or set complete_atoms: false."
+            )
+
+
+def group_band_weights(
+    projection, atom_groups: AtomGroupMap, required: Sequence[int]
+) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Normalized subsystem weights of *required* bands in one parsed PROCAR.
+
+    Returns ``(weights, captured, total)``: ``weights[band, group]`` sums to one
+    over the declared groups, ``captured`` is the raw weight inside them and
+    ``total`` the raw weight over every ion.  This is the single place a
+    PROCAR frame is turned into fragment character, shared by the population
+    analysis and the post-NAMD audits so the two can never normalize
+    differently.
+    """
+    path = projection.path
+    band_lookup = projection.band_index()
+    missing_bands = [band for band in required if band not in band_lookup]
+    if missing_bands:
+        raise CharacterError(
+            f"{path}: missing required VASP bands {missing_bands}. The NAMD basis "
+            f"needs bands {required[0]}..{required[-1]}; widen the PROCAR band "
+            "range or correct BMIN/BMAX."
+        )
+    group_names = atom_groups.names
+    raw = np.empty((len(required), len(group_names)), dtype=float)
+    total = np.empty(len(required), dtype=float)
+    for bi, band in enumerate(required):
+        ion_values = projection.ion_totals[band_lookup[band]]
+        total[bi] = float(np.sum(ion_values))
+        for gi, group in enumerate(group_names):
+            indices = np.asarray(atom_groups.groups[group], dtype=int) - 1
+            raw[bi, gi] = float(np.sum(ion_values[indices]))
+    captured = raw.sum(axis=1)
+    if np.any(captured <= 1.0e-14):
+        bad_index = np.flatnonzero(captured <= 1.0e-14)
+        bad = [required[i] for i in bad_index]
+        worst = float(np.min(captured))
+        raise CharacterError(
+            f"{path}: the declared subsystems capture essentially zero projection "
+            f"(smallest {worst:.3g}, expected order 1) for VASP band(s) {bad[:10]}"
+            f"{'...' if len(bad) > 10 else ''}; normalizing their character would "
+            "divide by zero and produce meaningless weights. Either those bands lie "
+            "outside the PAW spheres of every declared group, or the atom-group map "
+            "does not match this structure."
+        )
+    return raw / captured[:, None], captured, total
+
+
 def load_projection_series(
     manifest_path,
     atom_groups: AtomGroupMap,
@@ -741,31 +816,7 @@ def load_projection_series(
         if nions_expected is None:
             nions_expected = projection.nions
             first_path = path
-            flat_atoms = sorted(atom for atoms in atom_groups.groups.values() for atom in atoms)
-            if flat_atoms and flat_atoms[-1] > nions_expected:
-                raise CharacterError(
-                    f"atom-group map references PROCAR ion {flat_atoms[-1]} but {path} "
-                    f"has only {nions_expected} ions. Fix the atom-group JSON, or check "
-                    "that it was written for this structure."
-                )
-            if atom_groups.complete_atoms:
-                expected = list(range(1, nions_expected + 1))
-                if flat_atoms != expected:
-                    assigned = set(flat_atoms)
-                    unassigned = sorted(set(expected) - assigned)
-                    raise CharacterError(
-                        "complete_atoms: true requires every PROCAR ion 1.."
-                        f"{nions_expected} to appear exactly once across the atom "
-                        f"groups. {path} has {nions_expected} ions; "
-                        f"{len(assigned)} are assigned and {len(unassigned)} are not"
-                        + (
-                            f" (first missing: {unassigned[:10]}"
-                            f"{'...' if len(unassigned) > 10 else ''})"
-                            if unassigned
-                            else ""
-                        )
-                        + ". Either complete the groups or set complete_atoms: false."
-                    )
+            check_atom_groups_fit(atom_groups, nions_expected, path)
         elif projection.nions != nions_expected:
             raise CharacterError(
                 f"{path}: {projection.nions} ions, but {first_path} has "
@@ -773,37 +824,8 @@ def load_projection_series(
                 "describe the same structure."
             )
 
-        band_lookup = projection.band_index()
-        missing_bands = [band for band in required if band not in band_lookup]
-        if missing_bands:
-            raise CharacterError(
-                f"{path}: missing required VASP bands {missing_bands}. The NAMD basis "
-                f"needs bands {required[0]}..{required[-1]}; widen the PROCAR band "
-                "range or correct BMIN/BMAX."
-            )
-
-        raw = np.empty((len(required), len(group_names)), dtype=float)
-        total = np.empty(len(required), dtype=float)
-        for bi, band in enumerate(required):
-            ion_values = projection.ion_totals[band_lookup[band]]
-            total[bi] = float(np.sum(ion_values))
-            for gi, group in enumerate(group_names):
-                indices = np.asarray(atom_groups.groups[group], dtype=int) - 1
-                raw[bi, gi] = float(np.sum(ion_values[indices]))
-        captured = raw.sum(axis=1)
-        if np.any(captured <= 1.0e-14):
-            bad_index = np.flatnonzero(captured <= 1.0e-14)
-            bad = [required[i] for i in bad_index]
-            worst = float(np.min(captured))
-            raise CharacterError(
-                f"{path}: the declared subsystems capture essentially zero projection "
-                f"(smallest {worst:.3g}, expected order 1) for VASP band(s) {bad[:10]}"
-                f"{'...' if len(bad) > 10 else ''}; normalizing their character would "
-                "divide by zero and produce meaningless weights. Either those bands lie "
-                "outside the PAW spheres of every declared group, or the atom-group map "
-                "does not match this structure."
-            )
-        frame_weights.append(raw / captured[:, None])
+        weights, captured, total = group_band_weights(projection, atom_groups, required)
+        frame_weights.append(weights)
         captured_rows.append(captured)
         total_rows.append(total)
 

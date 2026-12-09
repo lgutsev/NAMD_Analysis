@@ -702,6 +702,28 @@ keeping the original unprefixed `episode_*` columns and the run-level
 `episode_verdict`. Levels, and what may be said at each:
 [docs/ensemble_hierarchy.md](docs/ensemble_hierarchy.md).
 
+## Post-NAMD audits
+
+Before reading anything into an abrupt KS-energy excursion, establish what it
+is. It could be an unconverged SCF, a band-index relabelling, a genuine
+fragment-character exchange, or a coherent shift of a fragment's levels.
+
+```bash
+namd-analysis audit convergence     ROOT
+namd-analysis audit band-switching  ROOT --atom-groups atom_groups.json --band-min 976 --band-max 981 --auto
+namd-analysis audit fragment-shifts ROOT --atom-groups atom_groups.json --band-min 976 --band-max 981 --plot
+namd-analysis audit crossings       ROOT --atom-groups atom_groups.json --band-min 976 --band-max 981 \
+                                         --events-file examples/bcf_pcbm/B_events.json --plot
+```
+
+The fragment definition always comes from an atom-group file. Named windows
+are analyzed one by one and never pooled. A small gap alone is never called an
+avoided crossing. A rigid manifold shift is reported as consistent with a
+level-alignment change, not as an electrostatic one. Every output carries
+JSON provenance. `namd-analysis audit DIRECTORY` (or `audit nac DIRECTORY`) is
+still the EIGTXT/NATXT coupling audit. What each result does and does not
+establish: [docs/post_namd_audit.md](docs/post_namd_audit.md).
+
 ## Analyze phonon spectra
 
 Two entry points. The first describes and compares spectral density files you
