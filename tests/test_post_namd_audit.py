@@ -567,7 +567,10 @@ class EventWindows(TmpDirCase):
         summary = audit.summary()
         self.assertFalse(summary["pooled"])
         self.assertEqual(len(summary["events"]), 2)
-        self.assertEqual(set(summary), {"events", "pooled", "not_pooled_note", "labels", "language"})
+        self.assertEqual(
+            set(summary),
+            {"events", "pooled", "not_pooled_note", "labels", "normalization_check_note", "language"},
+        )
 
 
 # --------------------------------------------------------------------------

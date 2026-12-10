@@ -18,6 +18,7 @@ import numpy as np
 from .crossings import (
     DECOMPOSITION_IDENTITY,
     DEFAULT_THRESHOLDS,
+    DEFAULT_MIN_CAPTURE,
     EVENT_HEADER,
     NO_PROJECTED_CHANGE,
     NOT_EVALUATED,
@@ -34,6 +35,7 @@ from .crossings import (
     read_projection_character,
     sensitivity,
 )
+from .capture import CHECK_NOTE, DEFAULT_CAPTURE_MARGIN
 from .populations import StateMap
 from .provenance import environment, fingerprint
 from .report import prepare_output, write_csv, write_json
@@ -132,6 +134,8 @@ def _per_history(args, character, couplings, pairs, thresholds, windows):
                     source,
                     thresholds,
                     windows=windows,
+                    capture_threshold=args.min_capture,
+                    capture_margin=args.capture_margin,
                 )
             )
     return histories
@@ -185,6 +189,20 @@ def build_parser(prog: str = "namd-analysis character-crossings") -> argparse.Ar
     parser.add_argument(
         "--dominance", type=float, default=DEFAULT_THRESHOLDS["dominance"],
         help="weight above which a band is called dominated by one fragment",
+    )
+    parser.add_argument(
+        "--min-capture", type=float, default=DEFAULT_MIN_CAPTURE,
+        help=(
+            "captured-projection floor for the normalization check, used only when "
+            "the character table has no low_capture column (default %(default)s)"
+        ),
+    )
+    parser.add_argument(
+        "--capture-margin", type=float, default=DEFAULT_CAPTURE_MARGIN,
+        help=(
+            "low capture also means more than this below the table's median "
+            "capture; used only without a low_capture column (default %(default)s)"
+        ),
     )
     parser.add_argument(
         "--shprop", nargs="+", default=None,
@@ -345,7 +363,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             nac_unit=args.nac_unit, dt_fs=args.dt_fs,
         )
         pairs = _band_pairs(args.band_pairs, [int(b) for b in character.bands])
-        events = detect_events(character, couplings, pairs, thresholds)
+        events = detect_events(
+            character, couplings, pairs, thresholds,
+            capture_threshold=args.min_capture, capture_margin=args.capture_margin,
+        )
         sweep = sensitivity(character, couplings, pairs, thresholds)
 
         histories = []
@@ -409,6 +430,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         "command": "character-crossings",
         "environment": environment(),
         "inputs": fingerprint(inputs),
+        "capture_rule": character.capture_rule(args.min_capture, args.capture_margin),
+        "events_by_normalization_check": dict(
+            Counter(e.normalization_check for e in events)
+        ),
+        "normalization_check_note": CHECK_NOTE,
         "synchronization": {
             "join_key": "MD frame",
             "note": (

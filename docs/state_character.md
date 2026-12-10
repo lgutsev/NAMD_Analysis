@@ -303,6 +303,39 @@ All of these are diagnostics.  No sample is discarded, repaired or reweighted on
 account of them.  A captured projection of exactly zero is the one exception: it
 would divide by zero, so it is a loud error naming the file and the bands.
 
+### Capture gating and the normalization check
+
+Dividing by `C_i = sum_g W_ig` scales every group of one frame/band sample by
+the same factor.  It cannot change which group dominates, or the ratio between
+two groups.  What it can do is inflate small shares (raw `0.045` at
+`C = 0.445` reads as `0.10`) while the weight outside every sphere stays
+unassigned, and move `w_ig` between two frames when only `C` moved.  Both are
+now reported rather than left to the reader:
+
+- **Low capture.** A sample has low capture when `captured_projection` is below
+  `min_projection_weight`, or more than `--capture-margin` (default 0.05) below
+  the campaign median capture.  The rule in force is written as `capture_rule`.
+- **Labels.** Every sample is `dominant`, `mixed` or `undetermined`.  A sample
+  below the dominance threshold is `mixed` only at adequate capture; at low
+  capture its sub-dominant character describes less than the state and it is
+  `undetermined`.  `mixed_samples` counts only the former; `undetermined_samples`
+  counts the latter.
+- **Raw weights.** `projection_character.csv` carries `raw_weight`
+  (`W_ig = w_ig * C_i`), `character_label` and `low_capture`; the per-band
+  quality block carries mean raw beside mean normalized weight per group.
+- **Normalization check.** Every swap in `character_swaps.csv`, every character
+  change in `character-crossings`, and every named window in
+  `audit crossings` splits the largest change of normalized weight exactly into
+  `(W_after - W_before) / C_after` and `W_before * (1/C_after - 1/C_before)`.
+  `normalization_suspect` means the denominator term carries at least half of
+  it; `raw_confirmed_low_capture` means the raw weights carry it but a frame has
+  low capture; `raw_confirmed` means neither.  `character-crossings` reads the
+  `low_capture` column when the character table has one, so both analyses apply
+  one rule.
+
+A raw-versus-normalized "did it swap" comparison on one sample is always
+identical by the first point, so it is not reported.
+
 ## Outputs
 
 `character_populations.csv` contains the projection-weighted diagonal

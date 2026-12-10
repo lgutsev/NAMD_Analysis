@@ -11,7 +11,11 @@ reports:
   two states have identical composition, 1 when they share none),
 * whether the two bands **exchanged** dominant character across the window,
 * the SCF convergence status of every frame in the window, if audited,
-* the largest |NAC| between the two states in the window, if NATXT is given.
+* the largest |NAC| between the two states in the window, if NATXT is given,
+* when the series carries captured weight, a normalization check of each
+  band's change across the window (first to last frame): whether the raw
+  PAW-sphere weights or the captured-weight denominator carried it, and how
+  far the capture moved (see :mod:`namd_analysis.capture`).
 
 Labels are deliberately conservative.  An avoided crossing is a statement
 about diabatic states and their coupling; a PROCAR and an EIGTXT do not
@@ -46,6 +50,7 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence
 
 import numpy as np
 
+from .. import capture as cap
 from .common import NOT_POOLED_NOTE, AuditEvent, AuditInputError, AuditProvenance
 from .series import FragmentSeries
 
@@ -60,6 +65,9 @@ LABELS = {
 
 DEFAULT_GAP_THRESHOLD = 0.05  # eV
 DEFAULT_PADDING = 0
+#: Captured-projection floor for the window normalization check.  A median over
+#: a few window frames is not a campaign median, so only this floor applies.
+DEFAULT_MIN_CAPTURE = 0.5
 
 
 def character_contrast(w1: np.ndarray, w2: np.ndarray) -> np.ndarray:
@@ -90,6 +98,12 @@ class PairDiagnosis:
     min_contrast_frame: Optional[int]
     weights_at_min_gap: Dict[str, Dict[str, float]] = field(default_factory=dict)
     nac: Optional[Dict[str, Any]] = None
+    normalization_check: str = cap.NOT_EVALUATED
+    denominator_share_a: Optional[float] = None
+    denominator_share_b: Optional[float] = None
+    min_captured: Optional[float] = None
+    capture_relative_range_a: Optional[float] = None
+    capture_relative_range_b: Optional[float] = None
 
     def as_row(self) -> Dict[str, Any]:
         row = {k: getattr(self, k) for k in PAIR_HEADER if hasattr(self, k)}
@@ -107,6 +121,8 @@ PAIR_HEADER = [
     "dominant_a_first", "dominant_a_last", "dominant_b_first", "dominant_b_last",
     "contrast_first", "contrast_last", "min_contrast", "min_contrast_frame",
     "max_abs_nac", "max_abs_nac_frame", "abs_nac_at_min_gap",
+    "normalization_check", "denominator_share_a", "denominator_share_b", "min_captured",
+    "capture_relative_range_a", "capture_relative_range_b",
 ]
 
 
@@ -138,6 +154,35 @@ class EventDiagnosis:
 
 def _dominant(series: FragmentSeries, fi: int, bi: int) -> str:
     return series.group_names[int(np.argmax(series.weights[fi, bi]))]
+
+
+def _window_capture(series: FragmentSeries, rows: Sequence[int], a: int, b: int,
+                    min_capture: float) -> Dict[str, Any]:
+    """Normalization check of both bands from the first to the last window frame."""
+    if series.captured is None:
+        return {}
+    first, last = rows[0], rows[-1]
+    out: Dict[str, Any] = {}
+    statuses = []
+    lows = []
+    for key, col in (("a", a), ("b", b)):
+        column = series.captured[rows, col]
+        low = cap.low_capture_mask(column, min_capture)
+        check = cap.normalization_check(
+            series.weights[first, col], series.weights[last, col],
+            float(series.captured[first, col]), float(series.captured[last, col]),
+            bool(low[0]), bool(low[-1]),
+        )
+        statuses.append(check["status"])
+        lows.append(float(np.min(column)))
+        out[f"denominator_share_{key}"] = check["denominator_share"]
+        mean = float(np.mean(column))
+        out[f"capture_relative_range_{key}"] = (
+            float((np.max(column) - np.min(column)) / mean) if mean > 0 else None
+        )
+    out["normalization_check"] = cap.worst_status(*statuses)
+    out["min_captured"] = min(lows)
+    return out
 
 
 def _nac_summary(couplings, bmin: int, band_a: int, band_b: int, frames: Sequence[int],
@@ -175,6 +220,7 @@ def analyze_crossing_window(
     convergence_status: Optional[Mapping[int, str]] = None,
     couplings=None,
     nac_bmin: Optional[int] = None,
+    min_capture: float = DEFAULT_MIN_CAPTURE,
 ) -> EventDiagnosis:
     """Diagnose one named window.  Only this window's frames enter its numbers."""
     target = sorted(int(b) for b in (bands or event.bands or series.bands))
@@ -261,6 +307,7 @@ def analyze_crossing_window(
             contrast_first=float(contrast[0]), contrast_last=float(contrast[-1]),
             min_contrast=float(contrast[kc]), min_contrast_frame=available[kc],
             weights_at_min_gap=weights_at_min, nac=nac,
+            **_window_capture(series, rows_in, a, b, min_capture),
         ))
 
     convergence = None
@@ -299,6 +346,7 @@ class CrossingAudit:
             "pooled": False,
             "not_pooled_note": NOT_POOLED_NOTE,
             "labels": LABELS,
+            "normalization_check_note": cap.CHECK_NOTE,
             "language": (
                 "'avoided_crossing_like' means consistent with an avoided crossing. "
                 "Nothing here confirms one: a PROCAR and an EIGTXT carry no diabatic "
@@ -316,6 +364,11 @@ class CrossingAudit:
             for pair in event.pairs:
                 gap = "n/a" if pair.min_gap is None else f"{1000 * pair.min_gap:.1f} meV at frame {pair.min_gap_frame}"
                 lines.append(f"  bands {pair.band_a}/{pair.band_b}: min gap = {gap}; {pair.label}")
+                if pair.normalization_check != cap.NOT_EVALUATED:
+                    lines.append(
+                        f"      normalization check: {pair.normalization_check} "
+                        f"(min captured {pair.min_captured:.3g})"
+                    )
                 if pair.nac and pair.nac.get("available"):
                     lines.append(
                         f"      max |NAC| = {pair.nac['max_abs_nac']:.4g} eV at frame "
@@ -344,6 +397,7 @@ def analyze_crossing_windows(
     couplings=None,
     nac_bmin: Optional[int] = None,
     convergence_source: Optional[str] = None,
+    min_capture: float = DEFAULT_MIN_CAPTURE,
 ) -> CrossingAudit:
     """Run :func:`analyze_crossing_window` on each event, separately."""
     if not events:
@@ -352,6 +406,7 @@ def analyze_crossing_windows(
         analyze_crossing_window(
             series, event, padding=padding, gap_threshold=gap_threshold,
             convergence_status=convergence_status, couplings=couplings, nac_bmin=nac_bmin,
+            min_capture=min_capture,
         )
         for event in events
     ]
@@ -361,7 +416,8 @@ def analyze_crossing_windows(
         or series.source.get("projection_character"),
         frames={"per_event": {e.name: [e.first, e.last] for e in events}, "padding": padding},
         bands=[int(b) for b in series.bands],
-        thresholds={"gap_threshold_eV": gap_threshold, "contrast_definition": "0.5*sum_g|w_ag-w_bg|"},
+        thresholds={"gap_threshold_eV": gap_threshold, "contrast_definition": "0.5*sum_g|w_ag-w_bg|",
+                    "min_capture": min_capture},
         events=[event.as_dict() for event in events],
         extra={
             "series_source": series.source,

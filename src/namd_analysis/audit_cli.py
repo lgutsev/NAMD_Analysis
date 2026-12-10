@@ -173,6 +173,8 @@ def build_parser(prog: str = "namd-analysis audit") -> argparse.ArgumentParser:
     cross.add_argument("--event-bands", action="append", default=[], metavar="NAME=B1,B2,...")
     cross.add_argument("--padding", type=int, default=20, help="context frames shown on each side")
     cross.add_argument("--gap-threshold", type=float, default=DEFAULT_GAP_THRESHOLD)
+    cross.add_argument("--min-capture", type=float, default=0.5,
+                       help="captured-projection floor for the per-window normalization check")
     cross.add_argument("--no-convergence", action="store_true",
                        help="skip the OSZICAR check of event frames")
     cross.add_argument("--nelm", type=int, default=None)
@@ -499,7 +501,7 @@ def cmd_crossings(args, argv) -> int:
     audit = analyze_crossing_windows(
         series, events, padding=args.padding, gap_threshold=args.gap_threshold,
         convergence_status=status, couplings=couplings, nac_bmin=args.bmin,
-        convergence_source=convergence_source,
+        convergence_source=convergence_source, min_capture=args.min_capture,
     )
     audit.provenance.group_definition = _group_record(args, series)
     csv_path = _path(args, args.csv, "crossings.csv")
