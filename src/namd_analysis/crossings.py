@@ -81,6 +81,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
+from . import capture as cap
 from .units import hbar_over_dt_ev
 
 #: Event-flag defaults.  Every one is configurable and every one is reported in
@@ -96,6 +97,15 @@ DEFAULT_THRESHOLDS = {
     #: Weight above which a band is called dominated by one fragment.
     "dominance": 0.6,
 }
+
+#: Captured-projection floor used when the character table carries no
+#: ``low_capture`` column; the atom-group map's default ``min_projection_weight``.
+#: Kept out of :data:`DEFAULT_THRESHOLDS` so the sensitivity sweep, which scales
+#: every event threshold, does not scale it.
+DEFAULT_MIN_CAPTURE = 0.5
+
+#: ``normalization_check`` of an event whose bands kept their character.
+NO_CHARACTER_CHANGE = "no_character_change"
 
 #: Multipliers applied to every threshold for the sensitivity sweep.  Event
 #: counts that move sharply across these are counts the threshold chose.
@@ -206,9 +216,45 @@ class CharacterSeries:
     #: ``w_ig * captured`` recovers the raw PAW-sphere weight, which is
     #: what a normalization-artifact check needs.
     captured: Optional[np.ndarray] = None  # (nframe, nband)
+    #: The ``low_capture`` column the character run wrote, when present, so
+    #: both analyses apply one rule. ``None`` when the table predates it.
+    low_capture: Optional[np.ndarray] = None  # (nframe, nband) bool
 
     def frame_index(self) -> Dict[int, int]:
         return {int(f): i for i, f in enumerate(self.frames)}
+
+    def capture_mask(
+        self,
+        threshold: float = DEFAULT_MIN_CAPTURE,
+        margin: Optional[float] = cap.DEFAULT_CAPTURE_MARGIN,
+    ) -> Optional[np.ndarray]:
+        """Low-capture samples: the table's own flag, else the same rule here."""
+        if self.low_capture is not None:
+            return self.low_capture
+        if self.captured is None:
+            return None
+        return cap.low_capture_mask(
+            self.captured, threshold, margin, float(np.median(self.captured))
+        )
+
+    def capture_rule(
+        self,
+        threshold: float = DEFAULT_MIN_CAPTURE,
+        margin: Optional[float] = cap.DEFAULT_CAPTURE_MARGIN,
+    ) -> Dict[str, Any]:
+        """The low-capture definition the normalization check used."""
+        if self.captured is None:
+            return {"definition": None, "note": "the table carries no captured_projection"}
+        if self.low_capture is not None:
+            return {
+                "definition": "the low_capture column written by the character run",
+                "low_capture_samples": int(np.count_nonzero(self.low_capture)),
+            }
+        rule = cap.capture_rule(threshold, margin, float(np.median(self.captured)))
+        rule["low_capture_samples"] = int(
+            np.count_nonzero(self.capture_mask(threshold, margin))
+        )
+        return rule
 
     def band_index(self) -> Dict[int, int]:
         return {int(b): i for i, b in enumerate(self.bands)}
@@ -224,6 +270,7 @@ def read_projection_character(path) -> CharacterSeries:
     path = Path(path)
     rows: Dict[Tuple[int, int], Dict[str, float]] = {}
     captured_rows: Dict[Tuple[int, int], float] = {}
+    low_rows: Dict[Tuple[int, int], bool] = {}
     groups: List[str] = []
     with path.open("r", encoding="utf-8", newline="") as handle:
         reader = csv.DictReader(handle)
@@ -243,6 +290,8 @@ def read_projection_character(path) -> CharacterSeries:
             rows.setdefault((frame, band), {})[group] = float(record["normalized_weight"])
             if record.get("captured_projection") not in (None, ""):
                 captured_rows[(frame, band)] = float(record["captured_projection"])
+            if record.get("low_capture") not in (None, ""):
+                low_rows[(frame, band)] = record["low_capture"].strip().lower() == "true"
     if not rows:
         raise CrossingError(f"{path}: no rows")
 
@@ -266,6 +315,11 @@ def read_projection_character(path) -> CharacterSeries:
         captured = np.empty((len(frames), len(bands)), dtype=float)
         for (frame, band), value in captured_rows.items():
             captured[frame_at[frame], band_at[band]] = value
+    low_capture = None
+    if captured is not None and len(low_rows) == len(rows):
+        low_capture = np.zeros((len(frames), len(bands)), dtype=bool)
+        for (frame, band), value in low_rows.items():
+            low_capture[frame_at[frame], band_at[band]] = value
 
     return CharacterSeries(
         frames=np.asarray(frames, dtype=int),
@@ -273,6 +327,7 @@ def read_projection_character(path) -> CharacterSeries:
         groups=groups,
         weights=weights,
         captured=captured,
+        low_capture=low_capture,
     )
 
 
@@ -441,6 +496,14 @@ class CrossingEvent:
     #: **projected population itself**, never on one term of the split.
     #: ``None`` where the question is not well posed.
     swap_direction_matches_projected_change: Optional[bool] = None
+    #: :func:`namd_analysis.capture.normalization_check` of the step, the more
+    #: cautious of the two bands; :data:`NO_CHARACTER_CHANGE` when neither band
+    #: changed character, ``not_evaluated`` without captured weight.
+    normalization_check: str = cap.NOT_EVALUATED
+    denominator_share_i: Optional[float] = None
+    denominator_share_j: Optional[float] = None
+    #: Smallest captured projection of the two bands at the two frames.
+    min_captured: Optional[float] = None
 
     @property
     def population_evaluated(self) -> bool:
@@ -467,6 +530,10 @@ class CrossingEvent:
             self.decomposition_descriptor,
             self.swap_direction_matches_projected_change,
             self.classification,
+            self.normalization_check,
+            self.denominator_share_i,
+            self.denominator_share_j,
+            self.min_captured,
         ]
 
 
@@ -483,6 +550,10 @@ EVENT_HEADER = [
     "decomposition_descriptor",
     "swap_direction_matches_projected_change",
     "classification",
+    "normalization_check",
+    "denominator_share_i",
+    "denominator_share_j",
+    "min_captured",
 ]
 
 
@@ -728,6 +799,40 @@ def _classify(
     return label, note
 
 
+def _capture_fields(
+    character: CharacterSeries,
+    low: Optional[np.ndarray],
+    before: int,
+    after: int,
+    columns: Sequence[int],
+    changed: bool,
+) -> Dict[str, Any]:
+    """The normalization check of one step for a band pair."""
+    if not changed:
+        return {"normalization_check": NO_CHARACTER_CHANGE}
+    if character.captured is None or low is None:
+        return {"normalization_check": cap.NOT_EVALUATED}
+    checks = [
+        cap.normalization_check(
+            character.weights[before, c],
+            character.weights[after, c],
+            float(character.captured[before, c]),
+            float(character.captured[after, c]),
+            bool(low[before, c]),
+            bool(low[after, c]),
+        )
+        for c in columns
+    ]
+    return {
+        "normalization_check": cap.worst_status(*(c["status"] for c in checks)),
+        "denominator_share_i": checks[0]["denominator_share"],
+        "denominator_share_j": checks[1]["denominator_share"],
+        "min_captured": float(
+            min(min(c["captured_before"], c["captured_after"]) for c in checks)
+        ),
+    }
+
+
 def detect_events(
     character: CharacterSeries,
     couplings: Optional[CouplingSeries],
@@ -735,13 +840,18 @@ def detect_events(
     thresholds: Optional[Dict[str, float]] = None,
     fragment_population: Optional[Dict[int, Dict[str, float]]] = None,
     population_tolerance: float = 1.0e-3,
+    capture_threshold: float = DEFAULT_MIN_CAPTURE,
+    capture_margin: Optional[float] = cap.DEFAULT_CAPTURE_MARGIN,
 ) -> List[CrossingEvent]:
     """Frames where a pair of bands was close, coupled, or exchanged character.
 
     Every raw metric is carried on the event alongside the boolean flag it
-    produced, so a reader can re-threshold without re-running anything.
+    produced, so a reader can re-threshold without re-running anything.  A
+    character change also carries its normalization check: whether the raw
+    PAW-sphere weights, not the captured-weight denominator, carried it.
     """
     thresholds = {**DEFAULT_THRESHOLDS, **(thresholds or {})}
+    low = character.capture_mask(capture_threshold, capture_margin)
     band_at = character.band_index()
     events: List[CrossingEvent] = []
 
@@ -853,6 +963,10 @@ def detect_events(
                     ),
                     classification=label,
                     note=note,
+                    **_capture_fields(
+                        character, low, index - 1, index,
+                        (band_at[bi], band_at[bj]), bool(swap or exchanged),
+                    ),
                 )
             )
     return events
@@ -1109,6 +1223,8 @@ def detect_history_events(
     population_tolerance: float = 1.0e-3,
     windows: Optional[Sequence[Any]] = None,
     chunk_rows: int = 100_000,
+    capture_threshold: float = DEFAULT_MIN_CAPTURE,
+    capture_margin: Optional[float] = cap.DEFAULT_CAPTURE_MARGIN,
 ) -> HistoryEvents:
     """Walk one history's trajectory and classify what happens along it.
 
@@ -1130,6 +1246,7 @@ def detect_history_events(
 
     band_at = character.band_index()
     frame_at = character.frame_index()
+    low = character.capture_mask(capture_threshold, capture_margin)
     state_of = {int(b): k for k, b in enumerate(character.bands)}
     coupling_row = (
         {int(f): r for r, f in enumerate(couplings.frames)} if couplings is not None else {}
@@ -1232,6 +1349,10 @@ def detect_history_events(
                     fragment_population_change=change,
                     classification=label,
                     note=note,
+                    **_capture_fields(
+                        character, low, bi_index_before, bi_index_after,
+                        (band_at[bi], band_at[bj]), bool(swap or exchanged),
+                    ),
                 )
             )
             window_of.append(_window_name(time_ns[step], windows))

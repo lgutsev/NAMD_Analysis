@@ -16,7 +16,9 @@ concurrency:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    # Pinned: ubuntu-latest moved to 26.04, which has no Python 3.9 build,
+    # and 3.9 is the declared floor this matrix exists to test.
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:

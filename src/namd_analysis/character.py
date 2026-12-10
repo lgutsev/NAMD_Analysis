@@ -39,6 +39,7 @@ from .io.procar import (
     procar_structure,
     read_procar_ion_totals,
 )
+from . import capture as cap
 from .memory_budget import BudgetError, estimate_memory
 from .populations import (
     CONSERVATION_ATOL,
@@ -178,6 +179,38 @@ class ProjectionSeries:
     def band_index(self) -> Dict[int, int]:
         return {int(band): i for i, band in enumerate(self.bands)}
 
+    def median_capture(self) -> float:
+        """Median captured projection over every loaded frame/band sample."""
+        return float(np.median(self.captured_projection))
+
+    def capture_rule(self, capture_margin: Optional[float] = cap.DEFAULT_CAPTURE_MARGIN):
+        return cap.capture_rule(self.quality_threshold, capture_margin, self.median_capture())
+
+    def low_capture(
+        self, capture_margin: Optional[float] = cap.DEFAULT_CAPTURE_MARGIN
+    ) -> np.ndarray:
+        """``(nframe, nband)``: samples whose character is not well determined."""
+        return cap.low_capture_mask(
+            self.captured_projection,
+            self.quality_threshold,
+            capture_margin,
+            self.median_capture(),
+        )
+
+    def raw_weights(self) -> np.ndarray:
+        """``(nframe, nband, ngroup)`` PAW-sphere weight before normalization."""
+        return cap.raw_weights(self.weights, self.captured_projection)
+
+    def character_labels(
+        self,
+        dominance_threshold: float = 0.6,
+        capture_margin: Optional[float] = cap.DEFAULT_CAPTURE_MARGIN,
+    ) -> np.ndarray:
+        """``(nframe, nband)`` of ``dominant`` / ``mixed`` / ``undetermined``."""
+        return cap.character_labels(
+            self.weights, self.low_capture(capture_margin), dominance_threshold
+        )
+
     def cycle_wrap_status(self) -> Dict[str, Any]:
         """Whether the ``period -> 1`` step is examined, and if not, why not.
 
@@ -306,18 +339,26 @@ class ProjectionSeries:
             )
         return transitions
 
-    def quality_summary(self, worst_n: int = 10) -> Dict[str, Any]:
+    def quality_summary(
+        self,
+        worst_n: int = 10,
+        capture_margin: Optional[float] = cap.DEFAULT_CAPTURE_MARGIN,
+    ) -> Dict[str, Any]:
         """How much of each band actually lands inside the declared subsystems.
 
         The normalized weights divide by this, so a band whose captured
-        projection is small has character that is mostly an artefact of the
-        division.  These are diagnostics: nothing here discards, repairs or
-        reweights a low-projection sample, because doing so silently would
-        change the science.
+        projection is small has character that describes only part of the
+        state, with small shares inflated by the division.  These are
+        diagnostics: nothing here discards, repairs or reweights a
+        low-projection sample, because doing so silently would change the
+        science.  Mean raw and normalized weights are reported side by side so
+        the inflation can be read directly.
         """
         captured = self.captured_projection
         threshold = self.quality_threshold
         below = captured < threshold
+        low = self.low_capture(capture_margin)
+        raw = self.raw_weights()
         nframes, nbands = captured.shape
 
         per_band: List[Dict[str, Any]] = []
@@ -331,6 +372,15 @@ class ProjectionSeries:
                     "frame_of_minimum": int(self.frames[int(np.argmin(column))]),
                     "samples_below_threshold": int(np.count_nonzero(column < threshold)),
                     "fraction_below_threshold": float(np.mean(column < threshold)),
+                    "low_capture_samples": int(np.count_nonzero(low[:, bi])),
+                    "mean_normalized_weight": {
+                        group: float(np.mean(self.weights[:, bi, gi]))
+                        for gi, group in enumerate(self.group_names)
+                    },
+                    "mean_raw_weight": {
+                        group: float(np.mean(raw[:, bi, gi]))
+                        for gi, group in enumerate(self.group_names)
+                    },
                 }
             )
 
@@ -364,6 +414,8 @@ class ProjectionSeries:
             "maximum_captured_projection": float(np.max(captured)),
             "samples_below_threshold": int(np.count_nonzero(below)),
             "fraction_below_threshold": float(np.mean(below)),
+            "capture_rule": self.capture_rule(capture_margin),
+            "low_capture_samples": int(np.count_nonzero(low)),
             "per_band": per_band,
             "worst_frame_band_samples": worst_samples,
             "worst_frames_by_minimum_capture": [
@@ -377,13 +429,19 @@ class ProjectionSeries:
                 "captured_projection is the raw PROCAR weight falling inside the "
                 "declared atom groups, before normalization. Values well below one "
                 "mean the band lies largely outside every declared PAW sphere, so its "
-                "normalized character is poorly determined. Nothing is discarded or "
-                "repaired on this basis"
+                "normalized character describes only part of it and small shares are "
+                "inflated by 1/captured; mean_raw_weight shows them before that "
+                "division. Normalization cannot change which group dominates. "
+                "Samples meeting capture_rule are low-capture: their sub-dominant "
+                "character is reported as undetermined, not mixed. Nothing is "
+                "discarded or repaired on this basis"
             ),
         }
 
     def swap_events(
-        self, dominance_threshold: float = 0.6
+        self,
+        dominance_threshold: float = 0.6,
+        capture_margin: Optional[float] = cap.DEFAULT_CAPTURE_MARGIN,
     ) -> List[Dict[str, Any]]:
         """Every dominant-character change over every examined transition.
 
@@ -391,10 +449,15 @@ class ProjectionSeries:
         per-band dominance statistics and the swap table are built from this
         list, so a band's swap count and the swap rows for that band cannot
         drift apart, and neither can ignore a frame gap or a cycle wrap.
+
+        Each swap carries the captured weight at both frames and the
+        :func:`namd_analysis.capture.normalization_check` of the step, so a swap
+        carried by the denominator rather than the raw weights is visible.
         """
         if not (0.0 < dominance_threshold <= 1.0):
             raise CharacterError("dominance_threshold must lie in (0, 1]")
         transitions = self.examined_transitions()
+        low = self.low_capture(capture_margin)
         events: List[Dict[str, Any]] = []
         for bi in range(self.weights.shape[1]):
             weights = self.weights[:, bi, :]
@@ -405,6 +468,15 @@ class ProjectionSeries:
                 after = int(dominant[step["after_index"]])
                 if before == after:
                     continue
+                fb, fa = step["before_index"], step["after_index"]
+                check = cap.normalization_check(
+                    weights[fb],
+                    weights[fa],
+                    float(self.captured_projection[fb, bi]),
+                    float(self.captured_projection[fa, bi]),
+                    bool(low[fb, bi]),
+                    bool(low[fa, bi]),
+                )
                 events.append(
                     {
                         "band_index": bi,
@@ -417,11 +489,19 @@ class ProjectionSeries:
                         "confidence_after": float(confidence[step["after_index"]]),
                         "frame_gap": step["frame_gap"],
                         "resolution": step["resolution"],
+                        "captured_before": check["captured_before"],
+                        "captured_after": check["captured_after"],
+                        "denominator_share": check["denominator_share"],
+                        "normalization_check": check["status"],
                     }
                 )
         return events
 
-    def dominance_summary(self, dominance_threshold: float = 0.6) -> Dict[str, Any]:
+    def dominance_summary(
+        self,
+        dominance_threshold: float = 0.6,
+        capture_margin: Optional[float] = cap.DEFAULT_CAPTURE_MARGIN,
+    ) -> Dict[str, Any]:
         """Per-band dominant-character occupancy and swap counts.
 
         The swap counts here use the same transition set as
@@ -431,11 +511,13 @@ class ProjectionSeries:
         ``dominant_character_swaps`` over bands reproduces the campaign total
         in the swap summary exactly.
         """
-        events = self.swap_events(dominance_threshold)
+        events = self.swap_events(dominance_threshold, capture_margin)
         by_band: Dict[int, List[Dict[str, Any]]] = {}
         for event in events:
             by_band.setdefault(event["band_index"], []).append(event)
         transitions = self.examined_transitions()
+        labels = self.character_labels(dominance_threshold, capture_margin)
+        low = self.low_capture(capture_margin)
         bands_out: List[Dict[str, Any]] = []
         for bi in range(self.weights.shape[1]):
             weights = self.weights[:, bi, :]
@@ -459,12 +541,21 @@ class ProjectionSeries:
                     "changes_across_a_frame_gap": counts["across_gap"],
                     "cycle_wrap_swaps": counts["cycle_wrap"],
                     "median_dominant_weight": float(np.median(confidence)),
-                    "mixed_samples": int(np.count_nonzero(confidence < dominance_threshold)),
-                    "mixed_fraction": float(np.mean(confidence < dominance_threshold)),
+                    "mixed_samples": int(np.count_nonzero(labels[:, bi] == cap.MIXED)),
+                    "mixed_fraction": float(np.mean(labels[:, bi] == cap.MIXED)),
+                    "undetermined_samples": int(
+                        np.count_nonzero(labels[:, bi] == cap.UNDETERMINED)
+                    ),
+                    "undetermined_fraction": float(
+                        np.mean(labels[:, bi] == cap.UNDETERMINED)
+                    ),
+                    "low_capture_samples": int(np.count_nonzero(low[:, bi])),
+                    "swaps_by_normalization_check": _count_checks(band_events),
                 }
             )
         return {
             "dominance_threshold": dominance_threshold,
+            "capture_rule": self.capture_rule(capture_margin),
             "transitions_examined_per_band": len(transitions),
             "cycle_wrap": self.cycle_wrap_status(),
             "per_band": bands_out,
@@ -473,7 +564,9 @@ class ProjectionSeries:
                 "swap counts use the same transition set as character_swaps.csv: "
                 "adjacent, across_gap and cycle_wrap are counted separately and "
                 "summing dominant_character_swaps over bands gives the campaign "
-                "total reported there"
+                "total reported there. mixed_samples counts only samples whose "
+                "capture is adequate; a sample below the dominance threshold at "
+                "low capture is counted in undetermined_samples instead"
             ),
         }
 
@@ -666,6 +759,81 @@ def _load_projection_manifest(path) -> ProjectionManifest:
     return ProjectionManifest(frames=entries, cycle_length=cycle_length)
 
 
+def check_atom_groups_fit(atom_groups: AtomGroupMap, nions: int, path) -> None:
+    """Refuse an atom-group map that does not describe a PROCAR with *nions* ions."""
+    flat_atoms = sorted(atom for atoms in atom_groups.groups.values() for atom in atoms)
+    if flat_atoms and flat_atoms[-1] > nions:
+        raise CharacterError(
+            f"atom-group map references PROCAR ion {flat_atoms[-1]} but {path} "
+            f"has only {nions} ions. Fix the atom-group JSON, or check "
+            "that it was written for this structure."
+        )
+    if atom_groups.complete_atoms:
+        expected = list(range(1, nions + 1))
+        if flat_atoms != expected:
+            assigned = set(flat_atoms)
+            unassigned = sorted(set(expected) - assigned)
+            raise CharacterError(
+                "complete_atoms: true requires every PROCAR ion 1.."
+                f"{nions} to appear exactly once across the atom "
+                f"groups. {path} has {nions} ions; "
+                f"{len(assigned)} are assigned and {len(unassigned)} are not"
+                + (
+                    f" (first missing: {unassigned[:10]}"
+                    f"{'...' if len(unassigned) > 10 else ''})"
+                    if unassigned
+                    else ""
+                )
+                + ". Either complete the groups or set complete_atoms: false."
+            )
+
+
+def group_band_weights(
+    projection, atom_groups: AtomGroupMap, required: Sequence[int]
+) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Normalized subsystem weights of *required* bands in one parsed PROCAR.
+
+    Returns ``(weights, captured, total)``: ``weights[band, group]`` sums to one
+    over the declared groups, ``captured`` is the raw weight inside them and
+    ``total`` the raw weight over every ion.  This is the single place a
+    PROCAR frame is turned into fragment character, shared by the population
+    analysis and the post-NAMD audits so the two can never normalize
+    differently.
+    """
+    path = projection.path
+    band_lookup = projection.band_index()
+    missing_bands = [band for band in required if band not in band_lookup]
+    if missing_bands:
+        raise CharacterError(
+            f"{path}: missing required VASP bands {missing_bands}. The NAMD basis "
+            f"needs bands {required[0]}..{required[-1]}; widen the PROCAR band "
+            "range or correct BMIN/BMAX."
+        )
+    group_names = atom_groups.names
+    raw = np.empty((len(required), len(group_names)), dtype=float)
+    total = np.empty(len(required), dtype=float)
+    for bi, band in enumerate(required):
+        ion_values = projection.ion_totals[band_lookup[band]]
+        total[bi] = float(np.sum(ion_values))
+        for gi, group in enumerate(group_names):
+            indices = np.asarray(atom_groups.groups[group], dtype=int) - 1
+            raw[bi, gi] = float(np.sum(ion_values[indices]))
+    captured = raw.sum(axis=1)
+    if np.any(captured <= 1.0e-14):
+        bad_index = np.flatnonzero(captured <= 1.0e-14)
+        bad = [required[i] for i in bad_index]
+        worst = float(np.min(captured))
+        raise CharacterError(
+            f"{path}: the declared subsystems capture essentially zero projection "
+            f"(smallest {worst:.3g}, expected order 1) for VASP band(s) {bad[:10]}"
+            f"{'...' if len(bad) > 10 else ''}; normalizing their character would "
+            "divide by zero and produce meaningless weights. Either those bands lie "
+            "outside the PAW spheres of every declared group, or the atom-group map "
+            "does not match this structure."
+        )
+    return raw / captured[:, None], captured, total
+
+
 def load_projection_series(
     manifest_path,
     atom_groups: AtomGroupMap,
@@ -741,31 +909,7 @@ def load_projection_series(
         if nions_expected is None:
             nions_expected = projection.nions
             first_path = path
-            flat_atoms = sorted(atom for atoms in atom_groups.groups.values() for atom in atoms)
-            if flat_atoms and flat_atoms[-1] > nions_expected:
-                raise CharacterError(
-                    f"atom-group map references PROCAR ion {flat_atoms[-1]} but {path} "
-                    f"has only {nions_expected} ions. Fix the atom-group JSON, or check "
-                    "that it was written for this structure."
-                )
-            if atom_groups.complete_atoms:
-                expected = list(range(1, nions_expected + 1))
-                if flat_atoms != expected:
-                    assigned = set(flat_atoms)
-                    unassigned = sorted(set(expected) - assigned)
-                    raise CharacterError(
-                        "complete_atoms: true requires every PROCAR ion 1.."
-                        f"{nions_expected} to appear exactly once across the atom "
-                        f"groups. {path} has {nions_expected} ions; "
-                        f"{len(assigned)} are assigned and {len(unassigned)} are not"
-                        + (
-                            f" (first missing: {unassigned[:10]}"
-                            f"{'...' if len(unassigned) > 10 else ''})"
-                            if unassigned
-                            else ""
-                        )
-                        + ". Either complete the groups or set complete_atoms: false."
-                    )
+            check_atom_groups_fit(atom_groups, nions_expected, path)
         elif projection.nions != nions_expected:
             raise CharacterError(
                 f"{path}: {projection.nions} ions, but {first_path} has "
@@ -773,37 +917,8 @@ def load_projection_series(
                 "describe the same structure."
             )
 
-        band_lookup = projection.band_index()
-        missing_bands = [band for band in required if band not in band_lookup]
-        if missing_bands:
-            raise CharacterError(
-                f"{path}: missing required VASP bands {missing_bands}. The NAMD basis "
-                f"needs bands {required[0]}..{required[-1]}; widen the PROCAR band "
-                "range or correct BMIN/BMAX."
-            )
-
-        raw = np.empty((len(required), len(group_names)), dtype=float)
-        total = np.empty(len(required), dtype=float)
-        for bi, band in enumerate(required):
-            ion_values = projection.ion_totals[band_lookup[band]]
-            total[bi] = float(np.sum(ion_values))
-            for gi, group in enumerate(group_names):
-                indices = np.asarray(atom_groups.groups[group], dtype=int) - 1
-                raw[bi, gi] = float(np.sum(ion_values[indices]))
-        captured = raw.sum(axis=1)
-        if np.any(captured <= 1.0e-14):
-            bad_index = np.flatnonzero(captured <= 1.0e-14)
-            bad = [required[i] for i in bad_index]
-            worst = float(np.min(captured))
-            raise CharacterError(
-                f"{path}: the declared subsystems capture essentially zero projection "
-                f"(smallest {worst:.3g}, expected order 1) for VASP band(s) {bad[:10]}"
-                f"{'...' if len(bad) > 10 else ''}; normalizing their character would "
-                "divide by zero and produce meaningless weights. Either those bands lie "
-                "outside the PAW spheres of every declared group, or the atom-group map "
-                "does not match this structure."
-            )
-        frame_weights.append(raw / captured[:, None])
+        weights, captured, total = group_band_weights(projection, atom_groups, required)
+        frame_weights.append(weights)
         captured_rows.append(captured)
         total_rows.append(total)
 
@@ -1988,8 +2103,49 @@ def character_populations(
     )
 
 
+def _count_checks(events: Iterable[Mapping[str, Any]]) -> Dict[str, int]:
+    """Swap counts per normalization-check outcome, every outcome present."""
+    counts = {status: 0 for status in cap.CHECK_ORDER}
+    for event in events:
+        counts[event.get("normalization_check") or cap.NOT_EVALUATED] += 1
+    return counts
+
+
+SWAP_HEADER = [
+    "band",
+    "frame_before",
+    "frame_after",
+    "dominant_before",
+    "dominant_after",
+    "confidence_before",
+    "confidence_after",
+    "frame_gap",
+    "resolution",
+    "captured_before",
+    "captured_after",
+    "denominator_share",
+    "normalization_check",
+]
+
+PROJECTION_TABLE_HEADER = [
+    "frame",
+    "band",
+    "group",
+    "normalized_weight",
+    "captured_projection",
+    "total_projection",
+    "dominant_group",
+    "dominant_weight",
+    "raw_weight",
+    "character_label",
+    "low_capture",
+]
+
+
 def character_swap_rows(
-    projection: ProjectionSeries, dominance_threshold: float = 0.6
+    projection: ProjectionSeries,
+    dominance_threshold: float = 0.6,
+    capture_margin: Optional[float] = cap.DEFAULT_CAPTURE_MARGIN,
 ) -> Tuple[List[List[Any]], Dict[str, Any]]:
     """Report dominant-subsystem changes along the underlying MD trajectory.
 
@@ -2010,23 +2166,11 @@ def character_swap_rows(
     :meth:`ProjectionSeries.dominance_summary`, so per-band counts sum to the
     totals here.
     """
-    events = projection.swap_events(dominance_threshold)
-    rows = [
-        [
-            event["band"],
-            event["frame_before"],
-            event["frame_after"],
-            event["dominant_before"],
-            event["dominant_after"],
-            event["confidence_before"],
-            event["confidence_after"],
-            event["frame_gap"],
-            event["resolution"],
-        ]
-        for event in events
-    ]
-    confidence = np.max(projection.weights, axis=2)
-    mixed = int(np.count_nonzero(confidence < dominance_threshold))
+    events = projection.swap_events(dominance_threshold, capture_margin)
+    rows = [[event[key] for key in SWAP_HEADER] for event in events]
+    labels = projection.character_labels(dominance_threshold, capture_margin)
+    mixed = int(np.count_nonzero(labels == cap.MIXED))
+    undetermined = int(np.count_nonzero(labels == cap.UNDETERMINED))
     total = projection.weights.shape[0] * projection.weights.shape[1]
     counts = {"adjacent": 0, "across_gap": 0, "cycle_wrap": 0}
     for event in events:
@@ -2058,8 +2202,13 @@ def character_swap_rows(
         "changes_across_a_frame_gap": counts["across_gap"],
         "cycle_wrap_swaps": counts["cycle_wrap"],
         "mixed_frame_band_samples": mixed,
+        "undetermined_frame_band_samples": undetermined,
         "total_frame_band_samples": total,
         "mixed_fraction": float(mixed / total) if total else 0.0,
+        "undetermined_fraction": float(undetermined / total) if total else 0.0,
+        "capture_rule": projection.capture_rule(capture_margin),
+        "swaps_by_normalization_check": _count_checks(events),
+        "normalization_check_note": cap.CHECK_NOTE,
         "frames_examined": len(frames_list),
         "transitions_examined_per_band": len(projection.examined_transitions()),
         "md_frames_skipped_between_examined_frames": unobserved,
@@ -2133,19 +2282,35 @@ def fixed_vs_projected_summary(result: "CharacterPopulationResult") -> Dict[str,
     }
 
 
-def projection_table_rows(projection: ProjectionSeries) -> Iterable[List[Any]]:
-    """Long-form normalized and raw character table for auditing."""
+def projection_table_rows(
+    projection: ProjectionSeries,
+    dominance_threshold: float = 0.6,
+    capture_margin: Optional[float] = cap.DEFAULT_CAPTURE_MARGIN,
+) -> Iterable[List[Any]]:
+    """Long-form normalized and raw character table for auditing.
+
+    Columns follow :data:`PROJECTION_TABLE_HEADER`.  ``raw_weight`` is
+    ``normalized_weight * captured_projection``; ``character_label`` and
+    ``low_capture`` use the same rule as the swap and dominance summaries.
+    """
+    labels = projection.character_labels(dominance_threshold, capture_margin)
+    low = projection.low_capture(capture_margin)
     for fi, frame in enumerate(projection.frames):
         for bi, band in enumerate(projection.bands):
             dominant = int(np.argmax(projection.weights[fi, bi]))
+            captured = float(projection.captured_projection[fi, bi])
             for gi, group in enumerate(projection.group_names):
+                weight = float(projection.weights[fi, bi, gi])
                 yield [
                     int(frame),
                     int(band),
                     group,
-                    float(projection.weights[fi, bi, gi]),
-                    float(projection.captured_projection[fi, bi]),
+                    weight,
+                    captured,
                     float(projection.total_projection[fi, bi]),
                     projection.group_names[dominant],
                     float(np.max(projection.weights[fi, bi])),
+                    weight * captured,
+                    str(labels[fi, bi]),
+                    bool(low[fi, bi]),
                 ]

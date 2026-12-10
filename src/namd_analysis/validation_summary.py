@@ -263,9 +263,17 @@ def render(payload: Dict[str, Any]) -> str:
                 ["across an unexamined frame gap", swaps.get("changes_across_a_frame_gap")],
                 ["at the cyclic wrap", swaps.get("cycle_wrap_swaps")],
                 ["MD frames skipped between examined frames", swaps.get("md_frames_skipped_between_examined_frames")],
-                ["mixed frame/band samples", swaps.get("mixed_frame_band_samples")],
+                ["mixed frame/band samples (adequate capture)", swaps.get("mixed_frame_band_samples")],
+                ["undetermined frame/band samples (low capture)", swaps.get("undetermined_frame_band_samples")],
+                *[
+                    [f"swaps: {status}", count]
+                    for status, count in (swaps.get("swaps_by_normalization_check") or {}).items()
+                ],
             ],
         )
+        rule = (swaps.get("capture_rule") or {}).get("definition")
+        if rule:
+            out += [f"Low capture: {rule}. {swaps.get('normalization_check_note', '')}", ""]
         wrap = swaps.get("cycle_wrap") or {}
         out += [
             f"Cycle wrap: {wrap.get('state', 'unknown')}. {wrap.get('note', '')}",

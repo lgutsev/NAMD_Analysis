@@ -67,6 +67,7 @@ def write_procar(
     truncate_after: Optional[int] = None,
     duplicate_ion: bool = False,
     drop_tot_row: bool = False,
+    band_energies: Optional[Dict[int, float]] = None,
 ) -> Path:
     """Write a PROCAR in a chosen dialect.
 
@@ -92,7 +93,12 @@ def write_procar(
                 f" k-point {kpoint} :    0.00000000 0.00000000 0.00000000     weight = 1.00000000\n\n"
             )
             for band in bands:
-                chunks.append(f" band {band} # energy   -5.00000000 # occ.  2.00000000\n\n")
+                if band_energies is None:
+                    chunks.append(f" band {band} # energy   -5.00000000 # occ.  2.00000000\n\n")
+                else:
+                    chunks.append(
+                        f" band {band} # energy {band_energies[band]:14.8f} # occ.  2.00000000\n\n"
+                    )
                 totals = list(band_ion_totals[band])
                 for table in range(tables_per_band):
                     # Later tables are phase/magnetisation components: different

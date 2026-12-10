@@ -17,6 +17,8 @@ Required precedence:
 * period:  projection-manifest ``cycle_length`` > SHPROP ``NSW - 1``
 """
 
+import bootstrap
+
 import json
 import tempfile
 import unittest
@@ -486,9 +488,16 @@ class InstalledShimTests(unittest.TestCase):
         # It used to: install() replaced character.preflight_report, but
         # character_cli binds that name at its own import time, so importing
         # character_cli first left the CLI with the unpatched function.
+        import os
         import subprocess
         import sys
 
+        # The child interpreter does not inherit bootstrap's sys.path entry, so
+        # hand it the same source directory, first, exactly as bootstrap does.
+        env = dict(os.environ)
+        env["PYTHONPATH"] = os.pathsep.join(
+            [bootstrap.SRC_DIR, *filter(None, [env.get("PYTHONPATH")])]
+        )
         for order in (
             "import namd_analysis.character_cli, namd_analysis.dispatch",
             "import namd_analysis.dispatch, namd_analysis.character_cli",
@@ -502,7 +511,7 @@ class InstalledShimTests(unittest.TestCase):
                 "print('ok')\n"
             )
             result = subprocess.run(
-                [sys.executable, "-c", code], capture_output=True, text=True
+                [sys.executable, "-c", code], capture_output=True, text=True, env=env
             )
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertIn("ok", result.stdout)

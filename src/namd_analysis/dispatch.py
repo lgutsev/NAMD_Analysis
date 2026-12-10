@@ -16,6 +16,14 @@ from . import character_cli, cli, crossings_cli, prepare_cli, regimes_cli
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
+    if args and args[0] == "audit" and len(args) > 1:
+        from . import audit_cli
+
+        if args[1] in audit_cli.CHECKS:
+            return audit_cli.main(args[1:])
+        if args[1] == "nac":
+            # Explicit spelling of the original coupling audit.
+            return cli.main(["audit", *args[2:]])
     if args and args[0] == "character-populations":
         return character_cli.main(args[1:])
     if args and args[0] == "character-preflight":
@@ -54,7 +62,16 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             "frame-resolved fragment character, and classify crossing events "
             "without calling a character swap a hop "
             "(alias: adiabatic-character-events)\n"
-            "\nRun 'namd-analysis character-populations --help' for their options.\n"
+            "  audit convergence      per-frame SCF convergence from OSZICAR (or OUTCAR)\n"
+            "  audit band-switching   classify one-frame KS-energy kinks: index "
+            "reordering, character exchange or collective motion\n"
+            "  audit fragment-shifts  rigid fragment-manifold shift diagnostic\n"
+            "  audit crossings        named event windows: gaps, fragment character, "
+            "SCF status and optional |NAC|\n"
+            "  audit nac DIRECTORY    the EIGTXT/NATXT coupling audit (same as "
+            "'audit DIRECTORY')\n"
+            "\nRun 'namd-analysis character-populations --help' or "
+            "'namd-analysis audit crossings --help' for their options.\n"
         )
         print(text)
         return 0

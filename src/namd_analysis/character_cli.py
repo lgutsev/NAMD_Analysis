@@ -16,6 +16,8 @@ from typing import List, Optional, Sequence
 from .character import (
     DISCREPANCY_HEADER,
     POPULATION_DEFINITION,
+    PROJECTION_TABLE_HEADER,
+    SWAP_HEADER,
     POPULATION_LABEL,
     SHPROP_IO_MODES,
     AtomGroupMap,
@@ -28,6 +30,7 @@ from .character import (
     projection_table_rows,
     resolve_chunk_rows,
 )
+from .capture import DEFAULT_CAPTURE_MARGIN
 from .memory_budget import RETAIN_CHOICES, BudgetError, estimate_memory, human, parse_size
 from .observables import LEGEND, OBSERVED
 from .populations import StateMap
@@ -69,6 +72,8 @@ QUALITY_BAND_HEADER = [
     "changes_across_a_frame_gap",
     "cycle_wrap_swaps",
     "mixed_fraction",
+    "low_capture_samples",
+    "undetermined_fraction",
 ]
 
 
@@ -135,6 +140,17 @@ def build_parser(prog: str = "namd-analysis character-populations") -> argparse.
         type=float,
         default=0.6,
         help="maximum subsystem weight below which a frame/band is called mixed",
+    )
+    parser.add_argument(
+        "--capture-margin",
+        type=float,
+        default=DEFAULT_CAPTURE_MARGIN,
+        help=(
+            "a frame/band whose captured projection is more than this below the "
+            "campaign median (or below the atom-group min_projection_weight) has "
+            "low capture: below the dominance threshold it is reported as "
+            "undetermined, not mixed (default %(default)s)"
+        ),
     )
     parser.add_argument(
         "--preflight",
@@ -501,10 +517,14 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             keep_per_file=memory.retain_per_file,
         )
         swaps, swap_summary = character_swap_rows(
-            result.projection, dominance_threshold=args.dominance_threshold
+            result.projection,
+            dominance_threshold=args.dominance_threshold,
+            capture_margin=args.capture_margin,
         )
         discrepancy = fixed_vs_projected_summary(result)
-        dominance = result.projection.dominance_summary(args.dominance_threshold)
+        dominance = result.projection.dominance_summary(
+            args.dominance_threshold, args.capture_margin
+        )
     except (CharacterError, BudgetError, ValueError, OSError) as exc:
         print(f"error: {exc}")
         return 2
@@ -572,20 +592,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     )
     write_csv(
         out / "character_swaps.csv",
-        [
-            "band",
-            "frame_before",
-            "frame_after",
-            "dominant_before",
-            "dominant_after",
-            "confidence_before",
-            "confidence_after",
-            "frame_gap",
-            "resolution",
-        ],
+        SWAP_HEADER,
         swaps,
     )
-    quality = result.projection.quality_summary()
+    quality = result.projection.quality_summary(capture_margin=args.capture_margin)
     dominance_by_band = {entry["band"]: entry for entry in dominance["per_band"]}
     write_csv(
         out / "projection_quality_by_band.csv",
@@ -604,23 +614,18 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 dominance_by_band[entry["band"]]["changes_across_a_frame_gap"],
                 dominance_by_band[entry["band"]]["cycle_wrap_swaps"],
                 dominance_by_band[entry["band"]]["mixed_fraction"],
+                entry["low_capture_samples"],
+                dominance_by_band[entry["band"]]["undetermined_fraction"],
             ]
             for entry in quality["per_band"]
         ],
     )
     write_csv(
         out / "projection_character.csv",
-        [
-            "frame",
-            "band",
-            "group",
-            "normalized_weight",
-            "captured_projection",
-            "total_projection",
-            "dominant_group",
-            "dominant_weight",
-        ],
-        projection_table_rows(result.projection),
+        PROJECTION_TABLE_HEADER,
+        projection_table_rows(
+            result.projection, args.dominance_threshold, args.capture_margin
+        ),
     )
     write_csv(
         out / "shprop_alignment.csv",
@@ -753,6 +758,14 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         f"min={quality['minimum_captured_projection']:.3g}); "
         f"{quality['samples_below_threshold']} frame/band samples below "
         f"{quality['quality_threshold']:.3g}"
+    )
+    checks = swap_summary["swaps_by_normalization_check"]
+    print(
+        f"low capture ({quality['capture_rule']['definition']}): "
+        f"{quality['low_capture_samples']} frame/band samples; "
+        f"{swap_summary['mixed_frame_band_samples']} mixed, "
+        f"{swap_summary['undetermined_frame_band_samples']} undetermined; swaps: "
+        + ", ".join(f"{count} {status}" for status, count in checks.items() if count)
     )
     largest = discrepancy.get("largest_disagreement")
     if largest:
